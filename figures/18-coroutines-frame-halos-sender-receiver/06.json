@@ -1,0 +1,60 @@
+{
+  "type": "log_tape",
+  "title": "C++20 协程头号悬垂杀手：临时 Lambda 捕获跨 co_await 瞬间触发 Use-After-Free",
+  "subtitle": "Lambda 闭包对象本身不是协程参数，挂起返回后临时闭包即被销毁",
+  "badge": "悬垂红线",
+  "panels": [
+    {
+      "label": "(a) 危险写法 vs 安全写法在协程帧中的生命周期对照",
+      "replicas": [
+        {
+          "label": "危险临时 Lambda",
+          "role": "100% 悬垂 UAF",
+          "icon": "warning",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "[x]() ->Task",
+              "state": "conflict",
+              "note": "仅存 this 指针"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "挂起后销毁",
+              "state": "conflict",
+              "note": "恢复读 x 炸UAF"
+            }
+          ]
+        },
+        {
+          "label": "按值传参/静态",
+          "role": "帧内安全托管",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "Task f(T x)",
+              "state": "ok",
+              "note": "x 拷进协程帧"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "跨点恒存活",
+              "state": "ok",
+              "note": "ASan 零告警"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：C++ Core Guidelines CP.51 (Do not use capturing lambdas that are coroutines)"
+}

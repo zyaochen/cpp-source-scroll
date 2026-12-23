@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "std::condition_variable 经典两大坑：虚假唤醒（Spurious Wakeup）与惊群效应（Hurry-Up-and-Wait）",
+  "subtitle": "永远用带谓词的 cv.wait(lk, pred)，并在释放锁之后再调用 notify_one",
+  "badge": "条件变量坑",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "prod",
+      "label": "生产者线程",
+      "role": "改状态 + notify",
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "mtx",
+      "label": "共享 mutex",
+      "role": "保护谓词",
+      "tone": "amber",
+      "icon": "crown"
+    },
+    {
+      "id": "cv",
+      "label": "cond_var",
+      "role": "等待队列",
+      "tone": "slate",
+      "icon": "bolt"
+    },
+    {
+      "id": "cons",
+      "label": "消费者线程",
+      "role": "while(!pred)wait",
+      "tone": "green",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "cons",
+      "t": 1.8,
+      "kind": "dot",
+      "label": "必须用 while(!ready) 循环防虚假唤醒",
+      "tone": "green"
+    },
+    {
+      "node": "mtx",
+      "t": 4.6,
+      "kind": "dot",
+      "label": "先 unlock() 再 notify_one()，避免消费者刚醒就撞锁再睡！",
+      "tone": "blue"
+    }
+  ],
+  "messages": [
+    {
+      "from": "prod",
+      "to": "mtx",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "lock → ready=true → unlock()",
+      "mono": true,
+      "tone": "blue"
+    },
+    {
+      "from": "prod",
+      "to": "cv",
+      "t1": 2.4,
+      "t2": 3.4,
+      "label": "解锁后调 cv.notify_one()",
+      "mono": true,
+      "tone": "blue"
+    },
+    {
+      "from": "cv",
+      "to": "cons",
+      "t1": 3.6,
+      "t2": 4.6,
+      "label": "立刻无争抢拿锁继续执行",
+      "mono": false,
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "mtx",
+      "t": 3.0,
+      "text": "错误做法：持锁调用 notify_all() 会把 N 个线程同时从内核唤醒，结果 N-1 个立刻撞在未释放的 mutex 上再次休眠，白白引爆上下文切换风暴。",
+      "side": "bottom",
+      "tone": "rose"
+    }
+  ],
+  "note": "来源：libcxx/src/condition_variable.cpp；glibc pthread_cond_signal 机制"
+}

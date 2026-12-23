@@ -1,0 +1,83 @@
+{
+  "type": "log_tape",
+  "title": "100 万并发连接的内存悬崖：OS 线程（68.7 GiB）、有栈协程（61.0 GiB）vs C++20 无栈协程（0.18 GiB）",
+  "subtitle": "192 B 无栈协程帧比 64 KiB 有栈协程省 341.3 倍内存，且恢复切换快 400 倍（calc/18.py）",
+  "badge": "341 倍瘦身",
+  "panels": [
+    {
+      "label": "(a) 承载 1,000,000 并发异步 RPC 任务的总栈/帧内存与切换耗时",
+      "replicas": [
+        {
+          "label": "OS 原生线程",
+          "role": "~72 KiB RSS/线程",
+          "icon": "warning",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 72,
+              "cmd": "68.7 GiB",
+              "state": "conflict",
+              "note": "单机直接 OOM"
+            },
+            {
+              "idx": 2,
+              "term": 1800,
+              "cmd": "1,800 ns",
+              "state": "conflict",
+              "note": "内核态切换"
+            }
+          ]
+        },
+        {
+          "label": "有栈协程",
+          "role": "64 KiB 独立栈",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 63,
+              "cmd": "61.0 GiB",
+              "state": "pending",
+              "note": "防爆栈留大栈"
+            },
+            {
+              "idx": 2,
+              "term": 25,
+              "cmd": "~25 ns",
+              "state": "ok",
+              "note": "切全部寄存器"
+            }
+          ]
+        },
+        {
+          "label": "C++20 无栈",
+          "role": "192 B 紧凑帧",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "0.18 GiB",
+              "state": "ok",
+              "note": "省 341.3 倍"
+            },
+            {
+              "idx": 2,
+              "term": 5,
+              "cmd": "4.5 ns",
+              "state": "ok",
+              "note": "快 400 倍"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/18.py；LLVM CoroSplit.cpp & CoroElide.cpp"
+}

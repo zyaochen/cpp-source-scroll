@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "co_await 挂起与对称转移（Symmetric Transfer）完整执行时序：杜绝深链爆栈",
+  "subtitle": "await_suspend 返回另一个 coroutine_handle<> 经由尾调用（musttail）零栈帧切换",
+  "badge": "对称转移",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "coro",
+      "label": "子协程 A",
+      "role": "执行 co_await",
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "aw",
+      "label": "Awaiter 对象",
+      "role": "ready/suspend",
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "tail",
+      "label": "Symmetric Transfer",
+      "role": "musttail jmp",
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "cont",
+      "label": "父协程/调度器 B",
+      "role": "原地恢复执行",
+      "tone": "slate",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "aw",
+      "t": 1.8,
+      "kind": "dot",
+      "label": "await_ready()==true 直接零开销继续，不挂起！",
+      "tone": "green"
+    },
+    {
+      "node": "tail",
+      "t": 4.0,
+      "kind": "dot",
+      "label": "返回 B 的 handle，LLVM 编译为 jmp 尾调用不涨栈！",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "coro",
+      "to": "aw",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "await_ready() → false → 存状态号",
+      "mono": true,
+      "tone": "blue"
+    },
+    {
+      "from": "aw",
+      "to": "tail",
+      "t1": 2.2,
+      "t2": 3.4,
+      "label": "await_suspend(hA) 返回 handle<B>",
+      "mono": true,
+      "tone": "amber"
+    },
+    {
+      "from": "tail",
+      "to": "cont",
+      "t1": 4.2,
+      "t2": 5.4,
+      "label": "尾调用直接跳转 B.resume_fn()",
+      "mono": true,
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "tail",
+      "t": 4.0,
+      "text": "旧式 void await_suspend() 若在内部递归调用 next.resume()，连续 10 万次同步命中缓存的 co_await 立刻把调用栈打爆；返回 handle 的对称转移将栈深恒定锁在 O(1)！",
+      "side": "bottom",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：Lewis Baker《C++ Coroutines: Understanding Symmetric Transfer》；Clang musttail codegen"
+}

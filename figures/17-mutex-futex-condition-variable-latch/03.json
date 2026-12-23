@@ -1,0 +1,67 @@
+{
+  "type": "log_tape",
+  "title": "C++20 std::atomic<uint32_t>::wait vs mutex+condition_variable：24 倍体积瘦身",
+  "subtitle": "96 B 传统条件变量三件套压缩为 4 B 原生 futex 字（calc/17.py）",
+  "badge": "24 倍瘦身",
+  "panels": [
+    {
+      "label": "(a) 单一状态等待原语的内存占位对比",
+      "replicas": [
+        {
+          "label": "mutex+cv+bool",
+          "role": "合计 96 B",
+          "icon": "warning",
+          "tone": "amber",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 40,
+              "cmd": "mutex 40B",
+              "state": "pending",
+              "note": "pthread_mutex"
+            },
+            {
+              "idx": 2,
+              "term": 48,
+              "cmd": "cond 48B",
+              "state": "pending",
+              "note": "pthread_cond"
+            },
+            {
+              "idx": 3,
+              "term": 8,
+              "cmd": "bool+pad",
+              "state": "pending",
+              "note": "共 96 B"
+            }
+          ]
+        },
+        {
+          "label": "atomic::wait",
+          "role": "仅 4 B（省 24x）",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 4,
+              "cmd": "u32 4 B",
+              "state": "ok",
+              "note": "直连 SYS_futex"
+            },
+            {
+              "idx": 2,
+              "term": 0,
+              "cmd": "无额外锁",
+              "state": "ok",
+              "note": "短自旋+休眠"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/17.py；libcxx/src/atomic.cpp；libstdc++-v3/include/bits/atomic_wait.h"
+}

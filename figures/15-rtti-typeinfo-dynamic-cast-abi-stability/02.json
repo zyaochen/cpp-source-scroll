@@ -1,6 +1,6 @@
 {
   "type": "log_tape",
-  "title": "Itanium ABI RTTI 运行时元数据结构：vtable[-1] → _ZTI → _ZTS 与继承描述表",
+  "title": "Itanium ABI RTTI 运行时元数据结构：vtable 负偏移 → _ZTI → _ZTS 与继承描述表",
   "subtitle": "10,000 个多态类仅 _ZTI/_ZTS 元数据约占 1.07 MiB 只读段（calc/15.py）",
   "badge": "RTTI 布局",
   "panels": [
@@ -9,7 +9,7 @@
       "replicas": [
         {
           "label": "Itanium RTTI 链",
-          "role": "vtable[-1] 指向 _ZTI",
+          "role": "vtable 负偏移 指向 _ZTI",
           "icon": "crown",
           "tone": "blue",
           "commit_idx": 4,
@@ -17,7 +17,7 @@
             {
               "idx": 1,
               "term": -1,
-              "cmd": "vtable[-1]",
+              "cmd": "vtable 负偏移",
               "state": "ok",
               "note": "offset -8 B"
             },

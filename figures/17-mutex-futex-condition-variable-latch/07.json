@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "锁顺序死锁、持锁回调与 glibc 条件变量的三起真实上游缺陷复盘",
+  "subtitle": "全部来自 llvm/llvm-project 公开 Issue/PR，直击工程高频死锁元凶",
+  "badge": "公开事故",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游缺陷编号",
+  "columns": [
+    "故障场景与现象",
+    "底层并发根因",
+    "工程铁律"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #248850/#248432",
+      "subtitle": "2026-12 · LLDB 持锁回调死锁",
+      "badge": "经典锁重入",
+      "tone": "rose",
+      "cells": [
+        "LLDB ModuleList 在持有内部互斥锁期间调用外部 Notifier 回调函数引发死锁",
+        "回调函数反过来调用需要同一把锁或按相反顺序加另一把锁的接口",
+        "永远不要在持有内部 mutex 时调用外部未知回调/虚函数，先拷贝再解锁调用"
+      ]
+    },
+    {
+      "name": "LLVM #252934",
+      "subtitle": "2026-12 · 析构与统计竞态死锁",
+      "badge": "交叉锁顺序",
+      "tone": "amber",
+      "cells": [
+        "Module 销毁期间调用 ResetStatistics 触发 bad_weak_ptr 崩溃或死锁",
+        "析构线程与统计线程以相反顺序获取两把锁，或析构中触发重入锁定",
+        "严格全局锁层级编号并用 std::scoped_lock(m1, m2) 原子同时锁定多锁"
+      ]
+    },
+    {
+      "name": "LLVM #231314",
+      "subtitle": "2026-10 · glibc cond_signal",
+      "badge": "底层库缺陷",
+      "tone": "blue",
+      "cells": [
+        "LLVM Support 层专门合入针对 glibc pthread_cond_signal 已知缺陷的规避逻辑",
+        "老版 glibc 条件变量在极端销毁/唤醒交错时存在信号丢失或挂起风险",
+        "严禁在还有等待线程可能醒来前销毁 cond_var；简单标志优先换 C++20 atomic::wait"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#248850、#248432、#252934、#231314"
+}

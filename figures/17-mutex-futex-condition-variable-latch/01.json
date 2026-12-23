@@ -1,0 +1,83 @@
+{
+  "type": "log_tape",
+  "title": "同步原语三阶延迟悬崖：无竞争 CAS（15 ns）、futex 睡眠（1,800 ns）与过载自旋锁（1 ms）",
+  "subtitle": "在超卖线程环境里滥用纯用户态自旋锁会引发 66,667 倍尾部灾难（calc/17.py）",
+  "badge": "延迟悬崖",
+  "panels": [
+    {
+      "label": "(a) 三种互斥等待形态的单次加解锁耗时对比",
+      "replicas": [
+        {
+          "label": "无竞争 mutex",
+          "role": "纯用户态 CAS",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 15,
+              "cmd": "15 ns",
+              "state": "ok",
+              "note": "0 次系统调用"
+            },
+            {
+              "idx": 2,
+              "term": 1,
+              "cmd": "1.0x 基线",
+              "state": "ok",
+              "note": "futex 快路径"
+            }
+          ]
+        },
+        {
+          "label": "竞争 futex",
+          "role": "内核等待队列",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1800,
+              "cmd": "1,800 ns",
+              "state": "pending",
+              "note": "慢 120 倍"
+            },
+            {
+              "idx": 2,
+              "term": 1,
+              "cmd": "让出 CPU",
+              "state": "ok",
+              "note": "不空烧核心"
+            }
+          ]
+        },
+        {
+          "label": "超卖自旋锁",
+          "role": "持锁线程被抢占",
+          "icon": "warning",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 999,
+              "cmd": "1,000 us",
+              "state": "conflict",
+              "note": "慢 66,667x"
+            },
+            {
+              "idx": 2,
+              "term": 999,
+              "cmd": "CPU 100%",
+              "state": "conflict",
+              "note": "活锁/护航"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/17.py；Linux futex(2)；Linus Torvalds 禁用用户态纯自旋锁警示"
+}

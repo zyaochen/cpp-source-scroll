@@ -1,0 +1,60 @@
+{
+  "type": "log_tape",
+  "title": "打破单锁 500 万 QPS 物理天花板：64 路缓存行分片锁实现 24 倍多核扩展",
+  "subtitle": "200 ns 临界区下，1 把全局锁恒定封顶 5.0 M ops/s；64 路分片在 32 核达 ~120 M ops/s（calc/17.py）",
+  "badge": "分片扩展",
+  "panels": [
+    {
+      "label": "(a) 32 线程并发访问 200 ns 临界区的吞吐上限对比",
+      "replicas": [
+        {
+          "label": "1 把全局锁",
+          "role": "串行硬封顶 1.0x",
+          "icon": "warning",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 5,
+              "cmd": "5.0 M/s",
+              "state": "conflict",
+              "note": "阿姆达尔定律"
+            },
+            {
+              "idx": 2,
+              "term": 31,
+              "cmd": "31核排队",
+              "state": "conflict",
+              "note": "锁护航加剧"
+            }
+          ]
+        },
+        {
+          "label": "64路对齐分片",
+          "role": "近线性扩展 ~24x",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 120,
+              "cmd": "120 M/s",
+              "state": "ok",
+              "note": "hash(k)&63"
+            },
+            {
+              "idx": 2,
+              "term": 64,
+              "cmd": "alignas64",
+              "state": "ok",
+              "note": "0 伪共享"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/17.py；阿姆达尔定律与并发哈希分片工程实践"
+}

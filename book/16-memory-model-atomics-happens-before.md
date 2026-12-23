@@ -126,7 +126,9 @@ struct alignas(64) GoodCounters {
 为了彻底根治无锁数据结构的 ABA 与安全内存回收难题，ISO C++26 正式将工业界验证了二十年的两套延迟回收机制纳入标准库：
 
 - Hazard Pointers（险象指针，P2530R3 [[5]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2023/p2530r3.html)）：读者在解引用共享节点指针前，先把该地址写进自己线程私有的险象指针槽位公告「我正在读此节点，暂勿释放」；写者移除旧节点后不立即 `delete`，而是交给 `retire()` 延迟队列，待确认无任何线程的险象槽指向它时再安全析构回收，单线程卡死也不阻塞全局内存回收。
-- RCU（Read-Copy-Update，P2545R4 [[6]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2023/p2545r4.html)）：源自 Linux 内核的读多写少神器，读者进入 `std::rcu_obj_base` 读临界区几乎零原子写开销（配合非对称栅栏连硬件屏障都可省去），写者复制一份新配置原子切换指针，通过 `rcu_synchronize()` / `rcu_retire()` 等待所有旧读者越过宽限期（Grace Period）后再批量回收旧版本。
+- RCU（Read-Copy-Update，P2545R4 [[6]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2023/p2545r4.html)）：源自 Linux 内核的读多写少神器，读者进入 `std::rcu_obj_base` 读临界区几乎零原子写开销（配合非对称栅栏连硬件屏障都可省去），写者复制一份新配置原子切换指针，通过 `rcu_synchronize()` / `rcu_retire()` 等待所有旧读者越过宽限期（Grace Period）后再批量回收旧版本。在大型服务的路由表、黑白名单、特征词典与模型权重热切换场景里，RCU 能够同时做到「百万 QPS 读路径零锁零原子争抢」与「毫秒级配置热更新零内存泄漏」，把并发读扩展性推向硬件物理极限。
+
+需要特别提醒的是，无论是 Hazard Pointers 还是 RCU，它们解决的都是「并发读无锁访问 + 安全延迟析构」问题，并不负责协调多个写者之间的冲突：写侧仍然需要一把普通的 `std::mutex` 串行化更新，或者通过单一后台配置刷新线程完成复制与指针切换。这种「读侧无锁 + 写侧加锁」的混合架构，往往比试图把读和写全都做成全无锁 CAS 简洁十倍、稳健百倍，也是工业界绝大多数高性能 C++ 服务真正落地的并发最佳实践。
 
 ---
 

@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ 线程同步原语二十年演进：从 pthread 手动封装到 C++20 futex 原生生态",
+  "subtitle": "把高效、轻量、防呆的并发积木直接沉淀进标准库",
+  "badge": "演进路线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "1995–2010",
+      "title": "POSIX pthread 平台时代",
+      "problem": "Linux pthread 与 Windows Win32 互斥接口完全割裂，缺乏 RAII 保护",
+      "breakthrough": "Linux 2.6 引入 futex 奠定现代用户态快路径互斥基石",
+      "new_pain": "手写 lock/unlock 在异常路径极易忘解锁致死锁",
+      "tone": "slate"
+    },
+    {
+      "era": "2011–2017",
+      "title": "C++11/17 标准并发库落地",
+      "problem": "需要跨平台 RAII 锁、条件变量与读写锁统一抽象",
+      "breakthrough": "std::mutex、unique_lock、shared_mutex 与 C++17 scoped_lock 普及",
+      "new_pain": "简单状态等待仍要背 96 B mutex+cv；多线程汇合要反复手搓样板",
+      "tone": "blue"
+    },
+    {
+      "era": "2020",
+      "title": "C++20 futex 全面标准库化",
+      "problem": "标准库缺少直接暴露给开发者的 4 B 级原生阻塞等待原语",
+      "breakthrough": "atomic::wait/notify、std::latch、std::barrier、jthread 与 semaphore 落地",
+      "new_pain": "非 32 位原子跨平台哈希桶退化与极端锁顺序仍需工程规范兜底",
+      "tone": "amber"
+    },
+    {
+      "era": "2024–2026",
+      "title": "高核数分片、非对称栅栏与 RCU",
+      "problem": "128 核以上服务器令任何单一共享锁与 shared_mutex 计数器成为瓶颈",
+      "breakthrough": "libc++ 非对称栅栏 + C++26 RCU/Hazard Pointers 与结构化并发接棒",
+      "new_pain": "细粒度并发调试更依赖 TSan、锁序检查器与形式化工具",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：Linux futex(2)；ISO C++11/17/20/26 并发库演进"
+}

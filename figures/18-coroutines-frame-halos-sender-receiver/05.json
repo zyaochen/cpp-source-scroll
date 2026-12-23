@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "C++ 异步并发四大模型对照：回调地狱、有栈协程、C++20 无栈协程与 C++26 std::execution",
+  "subtitle": "C++26 P2300 Sender/Receiver 用零堆分配静态组合打通 CPU 与 GPU 统一异步调度",
+  "badge": "异步模型对比",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "异步并发范式",
+  "columns": [
+    "内存与切换开销",
+    "可读性与组合能力",
+    "工程核心痛点"
+  ],
+  "rows": [
+    {
+      "name": "异步回调 / Future",
+      "subtitle": "epoll + lambda 链",
+      "badge": "传统基线",
+      "tone": "slate",
+      "cells": [
+        "每步闭包堆分配 + shared_state 原子计数",
+        "深层嵌套撕裂控制流，异常处理与取消极难写",
+        "状态生命周期极易悬垂，调试栈碎片化"
+      ]
+    },
+    {
+      "name": "有栈协程 (Fiber)",
+      "subtitle": "Boost.Context / bthread",
+      "badge": "兼容旧代码",
+      "tone": "amber",
+      "cells": [
+        "64 KiB 独立栈（100 万任务 61.0 GiB），切换 ~25 ns",
+        "可在任意深层旧同步库内部透明挂起，无需传染",
+        "海量连接内存吃紧；栈溢出风险与大页浪费"
+      ]
+    },
+    {
+      "name": "C++20 无栈协程",
+      "subtitle": "co_await / co_yield",
+      "badge": "极致内存",
+      "tone": "blue",
+      "cells": [
+        "~192 B 帧（100 万任务 0.18 GiB），恢复 ~4.5 ns",
+        "像同步代码一样写异步循环、try/catch 与 RAII",
+        "函数染色传染；C++20 缺内置标准 Task 库；lambda 捕获悬垂"
+      ]
+    },
+    {
+      "name": "C++26 std::execution",
+      "subtitle": "P2300 Sender/Receiver",
+      "badge": "结构化并发",
+      "tone": "green",
+      "cells": [
+        "整条异步管线编译期静态拼成一个 operation_state，0 堆分配",
+        "原生支持结构化取消、调度器切换与 CPU/GPU 异构统一",
+        "模板报错较长，常与 C++20 协程互补（协程当胶水、P2300 做引擎）"
+      ]
+    }
+  ],
+  "note": "来源：calc/18.py；ISO C++26 P2300R10 (std::execution)；C++23 std::generator"
+}

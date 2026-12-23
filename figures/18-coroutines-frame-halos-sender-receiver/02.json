@@ -1,0 +1,58 @@
+{
+  "type": "log_tape",
+  "title": "LLVM CoroSplit.cpp 如何把一个异步 C++ 函数拆解成「堆上协程帧 + 状态机恢复函数」",
+  "subtitle": "CoroSplit.cpp 仅把跨越 co_await 存活的变量搬进协程帧，零浪费栈空间",
+  "badge": "协程帧布局",
+  "panels": [
+    {
+      "label": "(a) LLVM Switch-Resumed ABI 协程帧（Coroutine Frame）标准内存布局",
+      "replicas": [
+        {
+          "label": "Coroutine Frame",
+          "role": "紧凑堆帧 ~192 B",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 5,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "resume_fn*",
+              "state": "ok",
+              "note": "offset 0 (8B)"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "destroy_fn*",
+              "state": "ok",
+              "note": "offset 8 (8B)"
+            },
+            {
+              "idx": 3,
+              "term": 16,
+              "cmd": "promise_obj",
+              "state": "ok",
+              "note": "返回值/异常槽"
+            },
+            {
+              "idx": 4,
+              "term": 48,
+              "cmd": "index 状态",
+              "state": "ok",
+              "note": "挂起点编号"
+            },
+            {
+              "idx": 5,
+              "term": 56,
+              "cmd": "跨await变量",
+              "state": "ok",
+              "note": "仅存跨点活量"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：llvm/lib/Transforms/Coroutines/CoroSplit.cpp；LLVM Coroutines Documentation"
+}

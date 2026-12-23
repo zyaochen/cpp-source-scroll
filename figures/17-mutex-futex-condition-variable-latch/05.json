@@ -1,0 +1,72 @@
+{
+  "type": "matrix_diff",
+  "title": "现代 C++ 五大同步原语全景选型：mutex、shared_mutex、atomic::wait、latch 与 barrier",
+  "subtitle": "C++20 让一次性和多阶段协作彻底告别手写 mutex + condvar + counter 样板",
+  "badge": "同步原语选型",
+  "width": 1160,
+  "name_col_width": 190,
+  "name_col_title": "C++ 同步原语",
+  "columns": [
+    "底层实现与尺寸",
+    "最佳适用场景",
+    "核心风险与避坑点"
+  ],
+  "rows": [
+    {
+      "name": "std::mutex",
+      "subtitle": "40 B · futex 互斥",
+      "badge": "默认首选",
+      "tone": "blue",
+      "cells": [
+        "封装 pthread_mutex_t，无竞争 ~15 ns",
+        "绝大多数短中临界区状态保护",
+        "死锁须靠 std::scoped_lock(m1, m2) 防范"
+      ]
+    },
+    {
+      "name": "std::shared_mutex",
+      "subtitle": "56 B · 读写锁",
+      "badge": "长读极少写",
+      "tone": "amber",
+      "cells": [
+        "封装 pthread_rwlock_t，读锁仍需写共享原子计数",
+        "单次读临界区 >1 us 且读占比 >95%",
+        "短读场景因读者共享计数器 MESI 乒乓反比 mutex 慢！"
+      ]
+    },
+    {
+      "name": "atomic::wait/notify",
+      "subtitle": "4 B · C++20 原生",
+      "badge": "极致轻量",
+      "tone": "green",
+      "cells": [
+        "32 位直连 Linux SYS_futex；非 32 位走哈希等待桶表",
+        "单变量状态等待、自定义锁/信号量/一次性标志",
+        "libc++ atomic.cpp 内置短自旋+休眠退避"
+      ]
+    },
+    {
+      "name": "std::latch / barrier",
+      "subtitle": "C++20 协作屏障",
+      "badge": "多线程汇合",
+      "tone": "green",
+      "cells": [
+        "基于 atomic::wait 构建（latch 一次性；barrier 可循环+完成回调）",
+        "服务启动多路预热汇合、分阶段并行计算",
+        "不可重用 latch 减至 0 后永久放行"
+      ]
+    },
+    {
+      "name": "counting_semaphore",
+      "subtitle": "C++20 计数信号量",
+      "badge": "并发限流",
+      "tone": "blue",
+      "cells": [
+        "基于 atomic::wait + 令牌计数器，无锁快路径",
+        "连接池容量控制、有界队列槽位限流、跨线程唤醒",
+        "与 mutex 不同：允许由另一个非获取线程 release()"
+      ]
+    }
+  ],
+  "note": "来源：ISO C++20 <latch>/<barrier>/<semaphore>；libcxx/src/atomic.cpp"
+}

@@ -1,0 +1,100 @@
+{
+  "type": "spacetime",
+  "title": "Linux futex 三态互斥锁内部时序：0→1 纯用户态快路径 vs 2 竞争态进内核休眠",
+  "subtitle": "Ulrich Drepper 经典三态协议：仅在发现竞争（state=2）时才触发 SYS_futex",
+  "badge": "futex 三态",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "t1",
+      "label": "持锁线程 T1",
+      "role": "state 0→1",
+      "tone": "green",
+      "icon": "server"
+    },
+    {
+      "id": "t2",
+      "label": "竞争线程 T2",
+      "role": "state 1→2",
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "word",
+      "label": "32 位 futex 字",
+      "role": "0空闲/1占/2争",
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "kern",
+      "label": "Linux 内核",
+      "role": "futex 哈希桶",
+      "tone": "slate",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "word",
+      "t": 1.6,
+      "kind": "dot",
+      "label": "T1 CAS(0→1) 成功：0 次系统调用直接进临界区",
+      "tone": "green"
+    },
+    {
+      "node": "kern",
+      "t": 3.4,
+      "kind": "dot",
+      "label": "T2 将 state 置 2 并调 futex(WAIT, 2) 休眠",
+      "tone": "amber"
+    },
+    {
+      "node": "kern",
+      "t": 5.2,
+      "kind": "dot",
+      "label": "T1 解锁见旧值为 2：调 futex(WAKE, 1) 唤醒 T2",
+      "tone": "blue"
+    }
+  ],
+  "messages": [
+    {
+      "from": "t1",
+      "to": "word",
+      "t1": 0.6,
+      "t2": 1.4,
+      "label": "cmpxchg(0 → 1) 快路径",
+      "mono": true,
+      "tone": "green"
+    },
+    {
+      "from": "t2",
+      "to": "kern",
+      "t1": 2.0,
+      "t2": 3.2,
+      "label": "xchg(2) + SYS_futex(FUTEX_WAIT)",
+      "mono": true,
+      "tone": "amber"
+    },
+    {
+      "from": "t1",
+      "to": "kern",
+      "t1": 4.0,
+      "t2": 5.0,
+      "label": "fetch_sub(1) != 1 → FUTEX_WAKE",
+      "mono": true,
+      "tone": "blue"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "word",
+      "t": 3.0,
+      "text": "futex(WAIT, expected=2) 在内核里原子复核 *addr == 2，彻底杜绝「判断完锁被占、正要休眠前持锁者恰好解锁」的 Lost Wakeup 死锁！",
+      "side": "bottom",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：Ulrich Drepper《Futexes Are Tricky》；libcxx/src/atomic.cpp:36；libstdc++ futex.cc"
+}

@@ -1,0 +1,91 @@
+{
+  "type": "decision_tree",
+  "title": "C++ 锁争抢与并发卡死排查决策树",
+  "subtitle": "从 perf lock / off-CPU 火焰图到分片锁、atomic::wait 与死锁根除",
+  "badge": "并发排障",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "服务请求彻底卡死不动且 CPU 很低（疑似死锁或唤醒丢失）？"
+    },
+    {
+      "id": "o_dead",
+      "kind": "recommend",
+      "label": "gdb/pstack 导出全线程栈查 AB-BA 循环等锁 + 检查 cond_var 谓词与持锁回调",
+      "detail": "用 std::scoped_lock 统一多锁顺序，严禁持锁调外部回调（防 #248850）",
+      "tone": "rose"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "CPU 100% 飙高且 perf 热点全在用户态 while(CAS) 自旋循环？"
+    },
+    {
+      "id": "o_spin",
+      "kind": "recommend",
+      "label": "立即移除超卖线程下的纯用户态自旋锁，换 std::mutex 或 atomic::wait",
+      "detail": "杜绝持锁者被抢占引发的 66,667 倍尾部延迟灾难",
+      "tone": "amber"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "perf lock / futex_wait 热点证明单把热锁成为吞吐天花板？"
+    },
+    {
+      "id": "o_shard",
+      "kind": "recommend",
+      "label": "按 key 哈希拆为 64 路 alignas(64) 分片锁，或读多写少改用 RCU/复制切换",
+      "detail": "警惕短读场景误用 shared_mutex 导致读者原子计数伪共享反而变慢",
+      "tone": "green"
+    },
+    {
+      "id": "o_small",
+      "kind": "recommend",
+      "label": "缩小临界区（把日志/IO/堆分配移出锁外），轻量单标志改用 C++20 atomic::wait",
+      "detail": "将 96 B 锁+条件变量压缩至 4 B 原生 futex 字",
+      "tone": "blue"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_dead",
+      "label": "是（进程挂死）",
+      "tone": "rose"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（吞吐/延迟恶化）",
+      "tone": "amber"
+    },
+    {
+      "from": "q2",
+      "to": "o_spin",
+      "label": "是（自旋空烧 CPU）",
+      "tone": "amber"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "否（内核 futex 阻塞）",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "o_shard",
+      "label": "是（单热锁瓶颈）",
+      "tone": "green"
+    },
+    {
+      "from": "q3",
+      "to": "o_small",
+      "label": "否（轻中度竞争）",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：calc/17.py；Linux perf lock contention；ISO C++20 同步原语"
+}

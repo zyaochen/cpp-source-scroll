@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "LLVM 23.x 协程降级、内联汇编与画像优化的三起真实上游缺陷复盘（2026-11/12）",
+  "subtitle": "全部来自 llvm/llvm-project 公开 Issue/PR",
+  "badge": "公开事故",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游缺陷编号",
+  "columns": [
+    "触发场景与现象",
+    "底层源码根因",
+    "工程防控措施"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #248074",
+      "subtitle": "2026-12-02 · CoroSplit Spill",
+      "badge": "前端/中端崩溃",
+      "tone": "rose",
+      "cells": [
+        "协程内联辅助函数含 callbr (asm goto) 输出且跨越 co_await 时编译器崩溃",
+        "coro::getSpillInsertionPt 在为跨挂起点值插写帧槽时未处理 callbr 终结边",
+        "底层内联汇编/特殊控制流封装在非内联辅助函数内，勿跨越 co_await"
+      ]
+    },
+    {
+      "name": "LLVM #253387",
+      "subtitle": "2026-12-16 · Coroutines Miscompile",
+      "badge": "优化误编译",
+      "tone": "amber",
+      "cells": [
+        "开启优化编译复杂 C++20 协程状态机时产出错误运行期结果",
+        "CoroSplit 前后跨挂起点局部变量与内存别名状态交接存在边界失配",
+        "协程重度服务在 CI 保持 ASan + 跨优化等级回归验证"
+      ]
+    },
+    {
+      "name": "LLVM #253817",
+      "subtitle": "2026-12-17 · SampleProfile + Coro",
+      "badge": "AutoFDO 画像失准",
+      "tone": "blue",
+      "cells": [
+        "开启 SamplePGO/AutoFDO 优化 C++20 协程代码时画像匹配错误",
+        "协程被拆分为 ramp/resume/destroy 多个克隆函数后样本映射未对齐",
+        "升级 LLVM 23+ 修复后再为重度协程服务全面铺开 AutoFDO"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#248074、#253387、#253817（以及 #247047 CoroSplit rematerialize）"
+}

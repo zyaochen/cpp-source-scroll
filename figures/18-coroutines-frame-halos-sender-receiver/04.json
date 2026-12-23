@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "LLVM CoroElide.cpp HALO（堆分配消除优化）：把协程帧直接提升到调用者栈上",
+  "subtitle": "CoroElide.cpp:237,451 证明协程生命周期严格嵌套于调用方后，0 次 operator new",
+  "badge": "HALO 消除",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "caller",
+      "label": "调用者函数",
+      "role": "发起并销毁协程",
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "split",
+      "label": "CoroSplit",
+      "role": "生成 coro.begin",
+      "tone": "slate",
+      "icon": "bolt"
+    },
+    {
+      "id": "elide",
+      "label": "CoroElide (HALO)",
+      "role": "CoroElide.cpp:451",
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "heap",
+      "label": "全局堆 malloc",
+      "role": "彻底旁路 0 调用",
+      "tone": "amber",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "elide",
+      "t": 2.8,
+      "kind": "dot",
+      "label": "判定协程句柄未逃逸且必在调用方返回前 destroy",
+      "tone": "green"
+    },
+    {
+      "node": "elide",
+      "t": 4.8,
+      "kind": "dot",
+      "label": "elideCoroFree + 栈 alloca 替换堆 new：~1.2 ns",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "caller",
+      "to": "split",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "内联协程入口 ramp 函数",
+      "mono": false,
+      "tone": "blue"
+    },
+    {
+      "from": "split",
+      "to": "elide",
+      "t1": 1.8,
+      "t2": 2.6,
+      "label": "@llvm.coro.id + coro.alloc 标记",
+      "mono": true,
+      "tone": "slate"
+    },
+    {
+      "from": "elide",
+      "to": "caller",
+      "t1": 3.4,
+      "t2": 4.6,
+      "label": "协程帧变普通局部 alloca（绕过堆）",
+      "mono": false,
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "elide",
+      "t": 3.6,
+      "text": "HALO 生效的前提：协程入口 ramp 函数必须能被内联进调用者（或经 ThinLTO 导入），且协程帧指针不得逃逸给外部异步事件循环。",
+      "side": "bottom",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：llvm/lib/Transforms/Coroutines/CoroElide.cpp:237,451；Gor Nishanov P0981R0 (HALO)"
+}

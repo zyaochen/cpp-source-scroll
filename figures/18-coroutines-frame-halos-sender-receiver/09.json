@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ 异步并发二十年演进：从回调地狱到 C++20 无栈协程、C++23 generator 与 C++26 P2300",
+  "subtitle": "从底层语言原语一步步补齐高层标准异步运行时拼图",
+  "badge": "演进路线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "2005–2016",
+      "title": "回调、Boost.Asio 与有栈 Fiber",
+      "problem": "C10K/C1M 时代阻塞一连接一线程彻底破产",
+      "breakthrough": "epoll + Asio 回调与用户态有栈协程撑起第一代高并发网络服务",
+      "new_pain": "回调地狱撕裂控制流；有栈协程百万连接吃掉 60+ GiB 栈内存",
+      "tone": "slate"
+    },
+    {
+      "era": "2020",
+      "title": "C++20 无栈协程语言内核落地",
+      "problem": "既想要同步代码可读性，又想要 192 B 级极致内存效率",
+      "breakthrough": "co_await/co_yield/co_return + LLVM CoroSplit/HALO 进入标准",
+      "new_pain": "C++20 只给底层汇编积木没给 std::task，生态高度碎片化",
+      "tone": "blue"
+    },
+    {
+      "era": "2023",
+      "title": "C++23 std::generator 首发",
+      "problem": "同步惰性生成器序列缺乏零样板标准库实现",
+      "breakthrough": "首个标准库协程类型 std::generator<T> 落地并无缝对接 ranges",
+      "new_pain": "异步网络任务、调度器与结构化取消仍待统一标准",
+      "tone": "amber"
+    },
+    {
+      "era": "2026",
+      "title": "C++26 P2300 std::execution",
+      "problem": "CPU 线程池、io_uring 与 GPU 异构任务缺乏统一异步组合协议",
+      "breakthrough": "Sender/Receiver 静态零堆组合 + 结构化并发 + std::execution 正式入标",
+      "new_pain": "编译器协程优化与 AutoFDO 画像融合（#253817）仍在持续打磨",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：ISO C++20 Coroutines；C++23 std::generator (P2502R2)；C++26 std::execution (P2300R10)"
+}

@@ -1,0 +1,91 @@
+{
+  "type": "decision_tree",
+  "title": "C++20 协程、有栈协程与 P2300 异步选型树",
+  "subtitle": "结合连接规模、历史同步库包袱与工具链版本做务实架构选型",
+  "badge": "异步选型",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "是否需在海量不可改写的旧同步第三方库（如老 DB 驱动）深处透明挂起？"
+    },
+    {
+      "id": "o_fiber",
+      "kind": "recommend",
+      "label": "选用成熟有栈协程框架（bthread / Boost.Fiber / Folly Fiber）",
+      "detail": "零函数染色改造成本；注意将栈大小压至合理水位并监控并发连接内存",
+      "tone": "amber"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "单机需承载 10 万–100 万高并发异步 I/O 连接，且源码可控？"
+    },
+    {
+      "id": "o_coro",
+      "kind": "recommend",
+      "label": "采用 C++20 无栈协程 + 成熟运行时（Asio / Folly.coro / libunifex）",
+      "detail": "192 B 帧省 341 倍内存；强制开启对称转移防爆栈，禁写捕获 lambda 协程",
+      "tone": "green"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "是否面向 C++26 统一异构调度（CPU+GPU）或追求绝对零堆分配任务图？"
+    },
+    {
+      "id": "o_p2300",
+      "kind": "recommend",
+      "label": "引入 P2300 std::execution（NVIDIA stdexec），以协程作业务胶水",
+      "detail": "编译期静态组装整条异步管线 + 结构化取消语义",
+      "tone": "blue"
+    },
+    {
+      "id": "o_thread",
+      "kind": "recommend",
+      "label": "低并发（< 几千连接）直接用线程池 + 阻塞 I/O 或普通回调即可",
+      "detail": "避免不必要的协程心智与调试复杂度",
+      "tone": "slate"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_fiber",
+      "label": "是（受旧同步库约束）",
+      "tone": "amber"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（可控异步栈）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "o_coro",
+      "label": "是（海量高并发 I/O）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "否",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "o_p2300",
+      "label": "是（异构/零堆图）",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "o_thread",
+      "label": "否（常规并发）",
+      "tone": "slate"
+    }
+  ],
+  "note": "来源：calc/18.py；ISO C++20 Coroutines & C++26 P2300 std::execution"
+}
