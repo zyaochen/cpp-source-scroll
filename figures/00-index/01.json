@@ -1,0 +1,47 @@
+{
+  "type": "evolution_chain",
+  "title": "现代 C++（C++98 → C++26）与双编译器工具链（LLVM 23.1.8 + GCC 16.2.0）四代跃迁全景",
+  "subtitle": "从零开销抽象与 Itanium ABI 奠基 → 移动语义与内存模型 → 概念/协程/模块与 ThinLTO/BOLT → Hardening/Contracts 与安全可观测闭环",
+  "badge": "FIG 00-01",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "经典奠基 (1998–2009)",
+      "title": "STL、RAII 与 Itanium ABI",
+      "problem": "C 语言大型系统缺乏类型安全泛型与自动化资源生命周期管理",
+      "breakthrough": "零开销抽象、虚表/EBO 对象模型、Itanium C++ ABI 与零成本 DWARF 异常奠定底层契约",
+      "new_pain": "深拷贝泛滥、无标准多线程内存模型、SFINAE 模板报错墙动辄上千行",
+      "tone": "slate"
+    },
+    {
+      "era": "现代重写 (2011–2017)",
+      "title": "移动语义、内存模型与 constexpr",
+      "problem": "多核时代急需标准并发原语、消除临时对象深拷贝并提升编译期计算力",
+      "breakthrough": "右值引用/强制拷贝省略、智能指针与 PMR、Happens-Before 原子模型、SSO 字符串与 ASan/TSan 兴起",
+      "new_pain": "大型工程头文件重复解析拖垮编译速度、回调地狱与传统 STL 管道难以组合",
+      "tone": "blue"
+    },
+    {
+      "era": "架构跃迁 (2020–2023)",
+      "title": "Concepts、协程、模块与 Ranges",
+      "problem": "需要可读泛型约束、百万级轻量异步并发、隔离构建边界与零拷贝数据视图",
+      "breakthrough": "C++20 Concepts/Coroutines/Modules/Ranges/span、C++23 mdspan/expected/generator 与 ThinLTO+PGO+BOLT 成熟",
+      "new_pain": "存量百亿行 C++ 的空间越界、未初始化栈读与控制流劫持仍是高危安全隐患",
+      "tone": "blue"
+    },
+    {
+      "era": "安全与透明闭环 (2024–2026)",
+      "title": "C++26、Hardening 与全链路可观测",
+      "problem": "如何在 <2% 生产开销下补齐内存安全底线并打通 7×24 全栈排障",
+      "breakthrough": "libc++ Hardening Fast (~0.3%) + CFI + PAC/BTI、C++26 P2300/Contracts/Erroneous Behavior/simd、FP+eBPF+Split-DWARF",
+      "new_pain": "驾驭现代 C++ 必须打通「对象布局 → 编译优化 → 并发同步 → 安全与可观测」全链路源码",
+      "tone": "green"
+    }
+  ],
+  "sticky_notes": [
+    {
+      "text": "全书源码锚定 LLVM/Clang/libc++/lld/BOLT/compiler-rt 23.1.8（8bd1f7f0e7）+ GCC/libstdc++ 16.2.0（78d4ac73dd）",
+      "tone": "green"
+    }
+  ]
+}
