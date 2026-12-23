@@ -1,0 +1,53 @@
+{
+  "type": "log_tape",
+  "title": "LLVM New Pass Manager 标准 -O2 流水线：内联、SROA、GVN 与向量化的协同交响",
+  "subtitle": "PassBuilderPipelines.cpp:1515 按模块简化 → CGSCC 自底向上内联循环 → 循环向量化分阶段推进",
+  "badge": "Pass 流水线",
+  "panels": [
+    {
+      "label": "(a) LLVM 23 -O2 中端优化五大核心阶段（PassBuilderPipelines.cpp）",
+      "replicas": [
+        {
+          "label": "LLVM NPM -O2",
+          "role": "SSA + 缓存分析",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 5,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "SROA+InstCmb",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "CGSCC 内联",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "GVN+LICM",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 4,
+              "cmd": "LoopVec/SLP",
+              "state": "pending"
+            },
+            {
+              "idx": 5,
+              "term": 5,
+              "cmd": "LSR+CodeGen",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "内联不是终点而是「催化剂」：把被调函数拉进调用点后，才解锁第二轮 SROA、常量传播与死代码消除"
+}

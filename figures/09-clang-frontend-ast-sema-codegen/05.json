@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "Clang 前端与 GCC 前端（cc1plus）在架构哲学上的四维对照",
+  "subtitle": "库化不可变 AST + LLVM IR 清晰解耦 vs GIMPLE/GENERIC 多层中间表示历史演进",
+  "badge": "双前端对照",
+  "width": 1160,
+  "name_col_width": 190,
+  "name_col_title": "架构维度",
+  "columns": [
+    "Clang 23.1.8 (LLVM)",
+    "GCC 16.2.0 (cc1plus)",
+    "对工程生态的实际影响"
+  ],
+  "rows": [
+    {
+      "name": "设计哲学与可嵌入性",
+      "subtitle": "Library-First vs 进程工具",
+      "badge": "生态核心差异",
+      "tone": "blue",
+      "cells": [
+        "原生库化设计（libclang/clangd/clang-tidy 共用前端）",
+        "传统独立编译器进程，插件接口偏内部",
+        "Clang 垄断现代 IDE 补全、静态分析与重构工具链"
+      ]
+    },
+    {
+      "name": "AST 忠实度与不可变性",
+      "subtitle": "保留源码精度",
+      "badge": "精准诊断",
+      "tone": "green",
+      "cells": [
+        "AST 忠实保留括号/宏展开链/精确行列范围，节点不可变",
+        "GENERIC 树在前端早期即做较多降级折叠",
+        "Clang 错误高亮与 Fix-It 建议精确到单字符"
+      ]
+    },
+    {
+      "name": "内存管理方式",
+      "subtitle": "Arena vs GC",
+      "badge": "分配模型",
+      "tone": "amber",
+      "cells": [
+        "BumpPtrAllocator 线性区域，TU 结束整批释放",
+        "内置自研标记清除垃圾回收器 ggc（配合 PCH mmap）",
+        "Clang 无 GC 停顿但单 TU 内存呈单调增长"
+      ]
+    },
+    {
+      "name": "中端衔接层",
+      "subtitle": "IR 降级路径",
+      "badge": "LLVM IR vs GIMPLE",
+      "tone": "blue",
+      "cells": [
+        "AST → LLVM IR（并推进 ClangIR/CIR 中间层）",
+        "AST → GENERIC → GIMPLE SSA → RTL",
+        "CIR 正为 Clang 补上高层 C++ 语义分析与协程优化层"
+      ]
+    }
+  ],
+  "note": "来源：Clang Internals Manual；GCC Internals Manual；LLVM 23.1.8 & GCC 16.2.0"
+}

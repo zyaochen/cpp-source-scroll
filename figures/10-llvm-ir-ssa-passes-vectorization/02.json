@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "SROA 把 24 B 栈结构体拆散塞进 3 个 XMM SSA 寄存器，彻底消灭 6 亿次栈访存",
+  "subtitle": "Clang 前端故意用 alloca 落栈；LLVM SROA（SROA.cpp）按字段切片直接提升为寄存器 SSA 节点（calc/10.py）",
+  "badge": "SROA 提升时序",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "cg",
+      "label": "Clang IRGen",
+      "role": "alloca %Point (24 B)",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "sroa",
+      "label": "SROA Pass",
+      "role": "SROA.cpp 切片分析",
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "ssa",
+      "label": "SSA 寄存器形态",
+      "role": "phi + 3 个 XMM",
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "esc",
+      "label": "逃逸阻断路径",
+      "role": "传 &p 给未知外调",
+      "tone": "rose",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "sroa",
+      "t": 2.4,
+      "kind": "dot",
+      "label": "检验地址未逃逸且无跨字段重叠",
+      "tone": "blue"
+    },
+    {
+      "node": "ssa",
+      "t": 4.8,
+      "kind": "dot",
+      "label": "1 亿次循环：6 亿次栈访存 → 0 次（快 5.1x）",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "cg",
+      "to": "sroa",
+      "t1": 0.6,
+      "t2": 2.0,
+      "label": "输入未优化 alloca + load/store",
+      "mono": true,
+      "tone": "slate"
+    },
+    {
+      "from": "sroa",
+      "to": "ssa",
+      "t1": 2.8,
+      "t2": 4.4,
+      "label": "拆为 {x, y, z} 三个标量并 mem2reg",
+      "mono": true,
+      "tone": "green"
+    },
+    {
+      "from": "sroa",
+      "to": "esc",
+      "t1": 2.8,
+      "t2": 4.2,
+      "label": "若 &p 逃逸至外部函数 → 放弃提升",
+      "mono": true,
+      "tone": "rose"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "sroa",
+      "t": 3.4,
+      "text": "即使只是把 &local 传给一个冷门日志函数，只要内联没展开它，逃逸分析就会阻断整条热循环的 SROA 提升！",
+      "side": "bottom",
+      "tone": "rose"
+    }
+  ],
+  "note": "来源：llvm/lib/Transforms/Scalar/SROA.cpp；calc/10.py"
+}

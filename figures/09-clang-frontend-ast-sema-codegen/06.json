@@ -1,0 +1,47 @@
+{
+  "type": "log_tape",
+  "title": "Clang CodeGen 如何把 C++ 局部栈对象与 RAII 析构翻译为 LLVM IR Cleanups",
+  "subtitle": "CodeGenFunction::EmitFunctionBody 用 alloca 放栈槽、EHScopeStack 压栈管理正常返回与异常展开双析构",
+  "badge": "IR 降低剖面",
+  "panels": [
+    {
+      "label": "(a) 函数内局部变量与 RAII 作用域在 LLVM IR 中的四大结构",
+      "replicas": [
+        {
+          "label": "CodeGenFunction",
+          "role": "AST → IR 降级",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "entry alloca",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "lifetime.start",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "EHScope 压栈",
+              "state": "pending"
+            },
+            {
+              "idx": 4,
+              "term": 4,
+              "cmd": "Cleanup+invoke",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "Clang 故意在 entry 块用 alloca 分配所有局部变量而非直接构造 SSA，彻底解耦前端与中端 mem2reg/SROA 职责"
+}

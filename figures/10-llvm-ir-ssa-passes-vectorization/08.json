@@ -1,0 +1,67 @@
+{
+  "type": "decision_tree",
+  "title": "怀疑编译器 -O2/-O3 误编译时的五步科学排障树（拒绝拍脑袋甩锅编译器）",
+  "subtitle": "99% 表面「优化后出错」其实是业务 UB，先过 Sanitizer 再用 opt-bisect 锁死真实编译器缺陷",
+  "badge": "误编译排障树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "用 -fsanitize=address,undefined -O1 跑同一复现用例是否立刻报错？"
+    },
+    {
+      "id": "o_ub",
+      "kind": "recommend",
+      "label": "99% 是业务代码 UB（越界/有符号溢出/未初始化读）",
+      "detail": "先修清全部 ASan/UBSan/MSan 告警，绝不要用降级 -O0 掩盖业务 UB",
+      "tone": "rose"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "零 Sanitizer 告警且 -O0 正确、-O2 错数：二分 -mllvm -opt-bisect-limit=N 能否精准定位单个 Pass？"
+    },
+    {
+      "id": "o_pass",
+      "kind": "recommend",
+      "label": "锁定肇事 Pass（如 LoopVectorize / InstCombine）并用 llvm-reduce 缩成 20 行 IR",
+      "detail": "临时仅对单函数加局部 pragma 规避并向 LLVM 上游提 Issue（如 #252966）",
+      "tone": "green"
+    },
+    {
+      "id": "o_race",
+      "kind": "recommend",
+      "label": "加跑 ThreadSanitizer 排查并发数据竞争与缺失内存序",
+      "detail": "并发竞态常因 -O2 改变指令调度时序才暴露，并非编译器错误",
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_ub",
+      "label": "是（命中 Sanitizer）",
+      "tone": "rose"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（Sanitizer 全绿）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_pass",
+      "label": "是（确定性单 Pass 分界）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "o_race",
+      "label": "否（偶发/多线程波动）",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：LLVM OptBisect 文档；Alive2 形式化翻译验证实践"
+}

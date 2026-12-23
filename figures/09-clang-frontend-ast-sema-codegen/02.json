@@ -1,0 +1,102 @@
+{
+  "type": "spacetime",
+  "title": "Clang 拒绝生成独立预处理器文本，用拉取式 Token 流边预处理边解析边建 AST",
+  "subtitle": "Parser 驱动 Preprocessor::Lex 按需拉取 Token，立即回调 Sema 查符号表解决 C++ 上下文敏感歧义",
+  "badge": "前端协同时序",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "lex",
+      "label": "Preprocessor/Lexer",
+      "role": "Token 流 + 宏展开",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "parse",
+      "label": "Recursive Parser",
+      "role": "手写递归下降",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "sema",
+      "label": "Sema 语义分析",
+      "role": "符号表/类型检查",
+      "tone": "amber",
+      "icon": "crown"
+    },
+    {
+      "id": "cg",
+      "label": "Clang CodeGen",
+      "role": "AST → LLVM IR",
+      "tone": "green",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "sema",
+      "t": 3.0,
+      "kind": "dot",
+      "label": "判定 T 是类型还是变量（解 A * b 歧义）",
+      "tone": "amber"
+    },
+    {
+      "node": "cg",
+      "t": 5.4,
+      "kind": "dot",
+      "label": "ASTConsumer 流式降低顶层声明为 IR",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "parse",
+      "to": "lex",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "ConsumeToken() 按需拉取",
+      "mono": true,
+      "tone": "slate"
+    },
+    {
+      "from": "parse",
+      "to": "sema",
+      "t1": 1.8,
+      "t2": 2.8,
+      "label": "isTypeName(Ident) 实时问语义",
+      "mono": true,
+      "tone": "amber"
+    },
+    {
+      "from": "sema",
+      "to": "parse",
+      "t1": 3.2,
+      "t2": 4.2,
+      "label": "返回不可变 AST 节点（BumpPtr）",
+      "mono": true,
+      "tone": "blue"
+    },
+    {
+      "from": "sema",
+      "to": "cg",
+      "t1": 4.4,
+      "t2": 5.2,
+      "label": "HandleTopLevelDecl → EmitFunctionBody",
+      "mono": true,
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "parse",
+      "t": 2.2,
+      "text": "C++ 不是上下文无关文法（CFG）：A * b 到底是乘法还是指针声明完全取决于 Sema 查符号表，因此不能用传统 Yacc/Bison。",
+      "side": "bottom",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：clang/lib/Lex/Preprocessor.cpp；ParseDecl.cpp；CodeGenFunction.cpp:1372"
+}

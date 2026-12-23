@@ -1,0 +1,67 @@
+{
+  "type": "decision_tree",
+  "title": "排查慢编译与调试信息膨胀的 Clang 前端四步诊断树",
+  "subtitle": "从 -ftime-trace 定位前端热点，配合 -gline-tables-only 与 Split DWARF 压降 8.2 倍调试体积",
+  "badge": "前端调优树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "全量编译慢是卡在单 TU 前端 Sema（-ftime-trace > 70%），还是链接期吞吐/磁盘 I/O？"
+    },
+    {
+      "id": "o_sema",
+      "kind": "recommend",
+      "label": "治头文件扇出与模板 Sema（前向声明 / extern template / Modules）",
+      "detail": "别盲调 -O1/-O2，前端 Sema 占 48%+ 时降后端优化等级收益微乎其微",
+      "tone": "blue"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "是否因全量 -g DWARF（~900 MiB）把链接器内存与磁盘 I/O 打满？"
+    },
+    {
+      "id": "o_split",
+      "kind": "recommend",
+      "label": "开发用 -gsplit-dwarf，CI/线上符号表用 -gline-tables-only (-g1)",
+      "detail": "调试信息从 900 MiB 压至 110 MiB（8.2 倍瘦身），堆栈行号 100% 保留",
+      "tone": "green"
+    },
+    {
+      "id": "o_unity",
+      "kind": "recommend",
+      "label": "排查单 TU 预处理是否逼近 2 GiB SourceLocation 极限",
+      "detail": "拆分超巨型 Unity Build 文件，避免撞碎 32 位 SourceLocation 天花板",
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_sema",
+      "label": "前端 Sema 为主（常见）",
+      "tone": "blue"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "磁盘/链接 I/O 或巨型单 TU",
+      "tone": "amber"
+    },
+    {
+      "from": "q2",
+      "to": "o_split",
+      "label": "是（DWARF 膨胀）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "o_unity",
+      "label": "否（巨型单文件）",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：calc/09.py；Clang Users Manual Debug Information Options"
+}

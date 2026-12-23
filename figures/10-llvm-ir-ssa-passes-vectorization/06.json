@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "经典四类 LLVM 标量优化 Pass 如何合力把高级 C++ 抽象「蒸发」成几条汇编",
+  "subtitle": "SROA + InstCombine + GVN/LICM + DSE 共同撑起 C++ 零开销抽象底座",
+  "badge": "中端 Pass 分工",
+  "width": 1160,
+  "name_col_width": 185,
+  "name_col_title": "核心 Pass",
+  "columns": [
+    "输入特征",
+    "变换动作",
+    "工程失效边界"
+  ],
+  "rows": [
+    {
+      "name": "SROA / mem2reg",
+      "subtitle": "标量替换聚合体",
+      "badge": "去栈分配",
+      "tone": "green",
+      "cells": [
+        "局部结构体/迭代器 alloca",
+        "拆解字段并提升为纯 SSA 虚拟寄存器",
+        "指针逃逸给不透明外部函数即彻底阻断"
+      ]
+    },
+    {
+      "name": "InstCombine",
+      "subtitle": "窥孔代数化简",
+      "badge": "千条规则",
+      "tone": "blue",
+      "cells": [
+        "冗余位运算、常量折叠、类型转换链",
+        "按不动点循环化简为最小等价指令",
+        "规则极其庞大，偶有边界转换误编译（如 #255239）"
+      ]
+    },
+    {
+      "name": "GVN & LICM",
+      "subtitle": "全局值编号 / 循环外提",
+      "badge": "消冗余访存",
+      "tone": "amber",
+      "cells": [
+        "循环内重复读取不变量 / 公共子表达式",
+        "提至循环 preheader 仅读一次",
+        "遇到无法证明无别名的指针写或同步原子操作即止步"
+      ]
+    },
+    {
+      "name": "SLPVectorizer",
+      "subtitle": "直线代码向量化",
+      "badge": "非循环 SIMD",
+      "tone": "blue",
+      "cells": [
+        "连续 4 个同构标量算术（如 vec4 加法）",
+        "打包进单条 SSE/NEON/AVX 向量指令",
+        "跨分支或非连续内存对齐受限时收益下降"
+      ]
+    }
+  ],
+  "note": "来源：llvm/lib/Passes/PassBuilderPipelines.cpp:1515-1803"
+}

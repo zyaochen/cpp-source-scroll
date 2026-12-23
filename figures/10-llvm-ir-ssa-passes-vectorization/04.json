@@ -1,0 +1,47 @@
+{
+  "type": "log_tape",
+  "title": "SIMD 自动向量化吞吐天花板：从标量 1 路跃升至 AVX2 8 路与 AVX-512 16 路",
+  "subtitle": "1,677 万 float32 元素计算：循环向量化（LoopVectorize）与直线块向量化（SLPVectorizer）双引擎协同",
+  "badge": "SIMD 吞吐刻度",
+  "panels": [
+    {
+      "label": "(a) 16,777,216 个 float32 运算所需向量指令数（calc/10.py）",
+      "replicas": [
+        {
+          "label": "SIMD Scaling",
+          "role": "1x → 16x 通道",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "Scalar 16.8M",
+              "state": "conflict"
+            },
+            {
+              "idx": 2,
+              "term": 4,
+              "cmd": "SSE/NEON 4.2M",
+              "state": "pending"
+            },
+            {
+              "idx": 3,
+              "term": 8,
+              "cmd": "AVX2 2.1M(8x)",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 16,
+              "cmd": "AVX512 1.0M",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "注意：若循环内存带宽已达 DRAM 墙或存在指针别名/浮点结合律约束，实际加速比将受内存墙与归约顺序限制"
+}

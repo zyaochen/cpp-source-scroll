@@ -1,0 +1,67 @@
+{
+  "type": "decision_tree",
+  "title": "Clang 试探性解析与 Most Vexing Parse 声明优先裁决树",
+  "subtitle": "ParseTentative.cpp:19 isCXXDeclarationStatement 按标准规则「只要能解析成声明就必判声明」",
+  "badge": "语法消歧树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "语句以 T x(Y()); 开头，Parser 无法靠单个前瞻 Token 区分声明还是表达式？"
+    },
+    {
+      "id": "o_fast",
+      "kind": "recommend",
+      "label": "直接走确定性递归下降（零回溯开销）",
+      "detail": "绝大多数清晰语句（如大括号初始化 T x{Y{}};）一步命中",
+      "tone": "green"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "开启 TentativeParsingAction 缓存 Token 向前试探：整条语句是否满足函数声明文法？"
+    },
+    {
+      "id": "o_decl",
+      "kind": "recommend",
+      "label": "按 ISO [stmt.ambig] 强制判为函数声明（Most Vexing Parse！）",
+      "detail": "T x(Y()); 被判为「返回 T、接受函数指针 Y(*)() 的函数声明 x」，触发 -Wvexing-parse",
+      "tone": "rose"
+    },
+    {
+      "id": "o_expr",
+      "kind": "recommend",
+      "label": "Revert() 回退 Token 缓冲，改按表达式解析",
+      "detail": "恢复词法游标重走表达式分支，零内存泄漏",
+      "tone": "blue"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_fast",
+      "label": "否（无歧义，如 {} 初始化）",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是（声明与表达式歧义）",
+      "tone": "amber"
+    },
+    {
+      "from": "q2",
+      "to": "o_decl",
+      "label": "是（符合声明文法）",
+      "tone": "rose"
+    },
+    {
+      "from": "q2",
+      "to": "o_expr",
+      "label": "否（遇到非声明 Token）",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：clang/lib/Parse/ParseTentative.cpp:19-127；LLVM #9467 / #18032"
+}

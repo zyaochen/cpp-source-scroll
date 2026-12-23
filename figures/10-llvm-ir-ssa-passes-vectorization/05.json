@@ -1,0 +1,78 @@
+{
+  "type": "decision_tree",
+  "title": "为什么你的热循环没被 LLVM 自动向量化？五步阻断诊断树",
+  "subtitle": "配合 -Rpass-missed=loop-vectorize 直接看清 LoopAccessAnalysis 拒绝向量化的准确原因",
+  "badge": "向量化诊断树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "循环内是否存在指针别名冲突（如 float* dst 与 float* src 可能重叠）？"
+    },
+    {
+      "id": "o_alias",
+      "kind": "recommend",
+      "label": "加 __restrict__ 或拆开读写数组，减少运行时版本检查",
+      "detail": "指针过多时 LoopAccessAnalysis 会因 runtime alias check 成本过高而放弃向量化",
+      "tone": "amber"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "循环是否做浮点累加归约（sum += a[i]），且未开启关联重排？"
+    },
+    {
+      "id": "o_fp",
+      "kind": "recommend",
+      "label": "IEEE 754 严格禁止 (a+b)+c 重排！改用双/四路手工累加器或 #pragma omp simd",
+      "detail": "切勿全局盲开 -ffast-math（破坏 NaN/Inf），局部用 pragma clang loop vectorize(enable) 更安全",
+      "tone": "rose"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "循环内是否存在不可预测早退、复杂函数调用或非连续 AoS 步长？"
+    },
+    {
+      "id": "o_soa",
+      "kind": "recommend",
+      "label": "数据布局改为 SoA（结构数组）、消除热循环内虚调用与异常边",
+      "detail": "连续单位步长访问（stride-1）才能跑满 AVX2/NEON 向量装载吞吐",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_alias",
+      "label": "是（潜在指针重叠）",
+      "tone": "amber"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（无别名冲突）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_fp",
+      "label": "是（严格浮点顺序归约）",
+      "tone": "rose"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "否（整数/独立元素运算）",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "o_soa",
+      "label": "是（跨步/控制流阻断）",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：llvm/lib/Transforms/Vectorize/LoopVectorize.cpp；Clang -Rpass=loop-vectorize"
+}

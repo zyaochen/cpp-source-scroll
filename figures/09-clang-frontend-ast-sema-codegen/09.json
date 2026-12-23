@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "Clang 前端二十年演进：从取代 GCC 的库化前端到 clangd 与 ClangIR（CIR）",
+  "subtitle": "在保持零误差兼容 C++26 语法的同时，补齐高层 C++ 中间表示拼图",
+  "badge": "演进主线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "2007–2013",
+      "title": "Clang 诞生与库化架构破局",
+      "problem": "传统编译器黑盒化、错误提示晦涩且难以嵌入 IDE 与静态分析器",
+      "breakthrough": "以 BumpPtr 不可变 AST、精确 SourceLocation 与手写递归下降赢得生态",
+      "new_pain": "重度 C++11/14 模板使单 TU 前端内存与 Sema 耗时节节攀升",
+      "tone": "slate"
+    },
+    {
+      "era": "2014–2020",
+      "title": "clang-tidy、clangd 与 -ftime-trace 生态成形",
+      "problem": "大型 C++ 代码库急需统一 LSP 语言服务与可观测编译性能工具",
+      "breakthrough": "基于同一份 libclang/AST 构建全套现代化开发与重构工具链",
+      "new_pain": "AST 直接降级成低级 LLVM IR 丢失了 C++ 生命周期、异常与协程高层语义",
+      "tone": "blue"
+    },
+    {
+      "era": "2021–2024",
+      "title": "C++20/23 模块化与 Bytecode 常量 VM",
+      "problem": "预处理器重复解析与旧 AST 常量求值成为前端两大瓶颈",
+      "breakthrough": "落地 Reduced BMI 与新一代字节码常量解释器",
+      "new_pain": "静态生命周期分析与跨语言 MLIR 互操作仍缺乏高层 IR 抓手",
+      "tone": "green"
+    },
+    {
+      "era": "2025–2026",
+      "title": "ClangIR（CIR / MLIR）正式合入 LLVM 23 上游",
+      "problem": "高级 C++ 安全检查、协程与领域加速难以直接在扁平 LLVM IR 上表达",
+      "breakthrough": "基于 MLIR 在 AST 与 LLVM IR 之间插入保留强类型与作用域的 CIR 中间层",
+      "new_pain": "CIR 对全量 C++ ABI 与虚表/协程覆盖仍在逐特性推进",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：LLVM 23.1.8 上游架构演进（clang/lib/CIR 与 Clang Internals）"
+}

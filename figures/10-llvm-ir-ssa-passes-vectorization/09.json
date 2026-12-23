@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "LLVM 中端优化管线二十年演进：从经典 SSA 到 New Pass Manager、VPlan 与 Alive2",
+  "subtitle": "架构升级、形式化验证与硬件 SIMD 向量化三条主线并行演进",
+  "badge": "演进主线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "2003–2012",
+      "title": "LLVM SSA IR 与经典优化管线奠基",
+      "problem": "传统编译器 RTL/IR 强耦合特定机器，跨语言优化难以复用",
+      "breakthrough": "确立严格类型化 SSA IR、mem2reg、GVN 与可插拔 Legacy Pass Manager",
+      "new_pain": "Legacy PM 分析结果缓存僵化，重复重算拖慢编译速度",
+      "tone": "slate"
+    },
+    {
+      "era": "2013–2019",
+      "title": "LoopVectorize、SLP 与 SROA 重写",
+      "problem": "AVX2/NEON 普及后手工写汇编维护成本极高，老 ScalarRepl 能力受限",
+      "breakthrough": "引入基于内存切片的新 SROA 与双轨自动向量化引擎",
+      "new_pain": "固定向量宽度假设难以适配 ARM SVE / RISC-V RVV 可伸缩向量",
+      "tone": "blue"
+    },
+    {
+      "era": "2020–2023",
+      "title": "New Pass Manager 默认化与 Opaque Pointers",
+      "problem": "IR 类型指针（i32* vs i8*）产生海量无意义 bitcast 拖累所有 Pass",
+      "breakthrough": "NPM 全面替代 Legacy PM 加速分析缓存；ptr 不透明指针彻底消灭 bitcast",
+      "new_pain": "复杂向量化变换与 InstCombine 规则暴涨，人工审查难堵全部边界误编译",
+      "tone": "green"
+    },
+    {
+      "era": "2024–2026",
+      "title": "VPlan 向量化规划器、可伸缩 SIMD 与 Alive2 验证",
+      "problem": "外层循环向量化、SVE/RVV 谓词掩码与中端正确性成为新制高点",
+      "breakthrough": "LLVM 23 全面以 VPlan 统一循环向量化建模，并用 SMT 求解器 Alive2 自动化抓 bug",
+      "new_pain": "零步长/条件归约等极细边界仍持续靠 fuzz 与形式化方法清剿（#252965/#255239）",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：LLVM 23.1.8 PassBuilderPipelines.cpp & VPlan；Alive2 形式化验证论文"
+}

@@ -1,0 +1,53 @@
+{
+  "type": "log_tape",
+  "title": "典型现代 C++20 编译单元耗时分布：前端占 85%，Sema 单独吃掉近半 CPU",
+  "subtitle": "重度模板/STL 工程中 Lex+Parse+Sema+IRGen 远重于后端指令选择（calc/09.py）",
+  "badge": "编译耗时剖面",
+  "panels": [
+    {
+      "label": "(a) 2,400 ms 单 TU 编译耗时按五大阶段拆解（Clang -ftime-trace 典型画像）",
+      "replicas": [
+        {
+          "label": "Clang Pipeline",
+          "role": "总计 2,400 ms",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 5,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 12,
+              "cmd": "Lex 288ms",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 18,
+              "cmd": "Parse 432ms",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 48,
+              "cmd": "Sema 1152ms",
+              "state": "conflict"
+            },
+            {
+              "idx": 4,
+              "term": 7,
+              "cmd": "IRGen 168ms",
+              "state": "pending"
+            },
+            {
+              "idx": 5,
+              "term": 15,
+              "cmd": "LLVM 360ms",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "前端（Lex + Parse + Sema + IRGen）合计占 85%（2,040 ms），优化编译速度首要切入点在头文件与模板 Sema"
+}

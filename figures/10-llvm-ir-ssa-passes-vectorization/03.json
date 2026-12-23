@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "LLVM 内联器成本模型与各优化等级阈值对照（InlineCost.cpp）",
+  "subtitle": "C++ inline 关键字只是弱加分项而非强制命令，真正拍板的是指令成本 vs 优化收益阈值",
+  "badge": "内联阈值矩阵",
+  "width": 1160,
+  "name_col_width": 190,
+  "name_col_title": "优化模式 / 场景",
+  "columns": [
+    "默认成本阈值",
+    "关键奖励与惩罚因子",
+    "对 I-Cache 与代码体积影响"
+  ],
+  "rows": [
+    {
+      "name": "-Oz / -Os",
+      "subtitle": "极限体积优化",
+      "badge": "5 / 75",
+      "tone": "blue",
+      "cells": [
+        "5 (-Oz) / 75 (-Os)",
+        "仅内联比 call 指令本身更短的极简访问器",
+        "体积最小，但可能错失循环内去抽象机会"
+      ]
+    },
+    {
+      "name": "-O2 / -O3",
+      "subtitle": "通用性能默认",
+      "badge": "225 / 275",
+      "tone": "green",
+      "cells": [
+        "225 (-O2) / 275 (-O3)",
+        "实参为常量、单调用点、消除 SROA 栈逃逸获高额减分",
+        "在吞吐与 I-Cache 膨胀间取默认平衡"
+      ]
+    },
+    {
+      "name": "PGO 热点调用点",
+      "subtitle": "基于真实线上画像",
+      "badge": "3,000",
+      "tone": "amber",
+      "cells": [
+        "热路径抬升至 3,000，冷路径压回极低",
+        "精准区分 99% 热路径与 1% 报错日志分支",
+        "把内联预算全砸在热点，同时缩小冷代码体积"
+      ]
+    },
+    {
+      "name": "always_inline / noinline",
+      "subtitle": "人工强制覆写",
+      "badge": "慎用干预",
+      "tone": "rose",
+      "cells": [
+        "绕过成本模型强制执行",
+        "滥用 always_inline 易引发代码膨胀与 I-Cache 抖动",
+        "推荐对冷报错路径加 [[gnu::cold]] / noinline 帮内联器减负"
+      ]
+    }
+  ],
+  "note": "来源：llvm/lib/Transforms/IPO/Inliner.cpp；calc/10.py"
+}

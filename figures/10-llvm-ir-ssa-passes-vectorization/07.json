@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "LLVM 23.x 向量化与指令化简的三起新鲜真实误编译复盘（2026-12）",
+  "subtitle": "全部锚定 2026 年 12 月真实 LLVM Issue（#252965、#252966、#255239）",
+  "badge": "真实误编译对照",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游真实误编译",
+  "columns": [
+    "触发条件与症状",
+    "中端 Pass 源码根因",
+    "线上排查与定位手法"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #252965 (2026-12-15)",
+      "subtitle": "LoopVectorize 零步长 RMW 误编译",
+      "badge": "向量化越权",
+      "tone": "rose",
+      "cells": [
+        "带符号步长条件谓词下，步长为 0 的读-改-写被错误向量化",
+        "LoopAccessAnalysis 误判零步长别名安全，破坏跨迭代写后读依赖",
+        "用 -fno-vectorize 或 -opt-bisect-limit 二分精准锁定故障 Pass"
+      ]
+    },
+    {
+      "name": "LLVM #252966 (2026-12-15)",
+      "subtitle": "条件覆写误判为 SIMD 求和归约",
+      "badge": "-O2/-O3 错数",
+      "tone": "rose",
+      "cells": [
+        "非归约的 select 覆写循环在 -O2/-O3 下被误编译成 SIMD 求和",
+        "IVDescriptors::isConditionalRdxPattern 漏检 FalseVal == OrigPhi",
+        "核心金融/加密计算需保留 -O0 vs -O2 黄金结果对拍回归"
+      ]
+    },
+    {
+      "name": "LLVM #255239 (2026-12-22)",
+      "subtitle": "InstCombine 整浮互转折叠错数",
+      "badge": "InstCombine",
+      "tone": "amber",
+      "cells": [
+        "uitofp(fptosi) 组合折叠在边界值上产生错误数值",
+        "canBeCastedExactlyIntToFP 误判无符号/有符号浮点转换精确性",
+        "用 Alive2 形式化验证与 llvm-reduce 最小化提交上游"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#252965、#252966、#255239"
+}

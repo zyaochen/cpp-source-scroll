@@ -1,0 +1,67 @@
+{
+  "type": "log_tape",
+  "title": "Clang ASTContext 不可变 Arena 与 32 位 SourceLocation 2 GiB 源空间天花板",
+  "subtitle": "所有 AST 节点由 BumpPtrAllocator 顺序分配永不单点 free；SourceLocation 压缩至 4 B",
+  "badge": "AST 内存模型",
+  "panels": [
+    {
+      "label": "(a) 32 位 SourceLocation 位布局（单 TU 预处理源码上限严格 2.0 GiB）",
+      "replicas": [
+        {
+          "label": "SourceLocation",
+          "role": "4 B 紧致编码",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 31,
+              "cmd": "bit31:Macro",
+              "state": "pending"
+            },
+            {
+              "idx": 2,
+              "term": 0,
+              "cmd": "31b 偏移(2GiB)",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) BumpPtrAllocator 4 KiB Slab 线性分配（50 万节点 × 72 B = 34.3 MiB）",
+      "replicas": [
+        {
+          "label": "AST Arena",
+          "role": "O(1) 指针递增",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "无虚析构/free",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "节点一经建即不可变",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "TU 结束整块回收",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "超大 Unity Build 若让单 TU 展开源码超 2 GiB 会直接撞碎 32 位 SourceLocation 上限报 fatal error！"
+}

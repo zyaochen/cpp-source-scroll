@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "Clang 解析与试探性解析的四起真实上游缺陷复盘",
+  "subtitle": "全部锚定真实 LLVM Issue（#9467 / #18032、#249610、#139901）",
+  "badge": "真实缺陷对照",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游真实缺陷",
+  "columns": [
+    "触发场景与现象",
+    "源码根因",
+    "工程规避方式"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #9467 & #18032",
+      "subtitle": "Most Vexing Parse 漏报告警",
+      "badge": "静默误解析",
+      "tone": "amber",
+      "cells": [
+        "非局部或特定嵌套声明误写成 T x(Y()); 未触发 -Wvexing-parse",
+        "ParseDecl/Sema 告警启发式仅覆盖了最常见局部函数声明形态",
+        "现代 C++ 默认改用大括号初始化 T x{Y{}}; 彻底消灭文法歧义"
+      ]
+    },
+    {
+      "name": "LLVM #249610 (2026-12)",
+      "subtitle": "试探解析 decltype EndLoc 错位",
+      "badge": "IDE 补全异常",
+      "tone": "blue",
+      "cells": [
+        "含不完整 decltype 表达式时 clangd 代码补全位置偏移",
+        "ParseTentative 回退期间 EndLoc 未与非法 decltype 同步对齐",
+        "升级 LLVM 23.1.x 修复版保持 clangd 与编译器前端同步"
+      ]
+    },
+    {
+      "name": "LLVM #139901 (2025-05)",
+      "subtitle": "OpenMP metadirective 试探解析崩溃",
+      "badge": "前端崩溃",
+      "tone": "rose",
+      "cells": [
+        "在模板/声明歧义语境混用 OpenMP metadirective 触发 Parser 崩溃",
+        "TentativeParsingAction 回滚未完整清理预处理指令状态",
+        "复杂并行指令尽量放在清晰无歧义的语句块顶层"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#9467、#18032、#139901、#249610"
+}
