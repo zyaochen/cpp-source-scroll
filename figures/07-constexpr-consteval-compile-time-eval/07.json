@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "Clang 新 Bytecode 常量解释器演进中的三起真实上游缺陷复盘",
+  "subtitle": "全部锚定 LLVM 23.x 真实 Issue（#181857、#165969、#182963）",
+  "badge": "真实缺陷对照",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游真实缺陷",
+  "columns": [
+    "现象与触发条件",
+    "源码根因",
+    "工程应对建议"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #181857 (2026-02)",
+      "subtitle": "缺失 -Winvalid-constexpr 诊断",
+      "badge": "诊断差异",
+      "tone": "amber",
+      "cells": [
+        "始终无法在编译期合法求值的 constexpr 函数未报警告",
+        "ByteCode 解释器路径尚未完全对齐旧 AST 检查器的静态可行性诊断",
+        "CI 保持默认引擎做质量门禁，Bytecode 解释器仅作加速试点"
+      ]
+    },
+    {
+      "name": "LLVM #165969 (2025-11)",
+      "subtitle": "switch case range 编译失败",
+      "badge": "扩展缺口",
+      "tone": "rose",
+      "cells": [
+        "constexpr 函数内使用 GNU 扩展 case 'a' ... 'z':",
+        "ByteCode/Compiler.cpp 早期未降低 SwitchCase 区间指令",
+        "常量函数内坚守 ISO 标准写法，避开非标准编译器语法扩展"
+      ]
+    },
+    {
+      "name": "LLVM #182963 (2026-02)",
+      "subtitle": "矩阵 APValue 与新类型补齐",
+      "badge": "演进对齐",
+      "tone": "blue",
+      "cells": [
+        "矢量/矩阵扩展类型常量求值需同步适配新栈机",
+        "ByteCode 引擎需为所有 Clang 扩展类型逐一实现 Interp 编码与转型",
+        "生产开启 -fexperimental-new-constant-interpreter 前须全量跑单测"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#181857、#165969、#182963"
+}

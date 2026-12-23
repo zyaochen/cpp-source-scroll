@@ -1,0 +1,47 @@
+{
+  "type": "log_tape",
+  "title": "C++20 模块接口单元四段解剖：全局模块片段、导出面、实现与私有片段",
+  "subtitle": "module; 隔离遗留宏头文件，export module 声明公开 ABI，module :private; 藏起纯实现细节",
+  "badge": "模块单元结构",
+  "panels": [
+    {
+      "label": "(a) 单个 .cppm 模块接口单元的四层编译可见性边界",
+      "replicas": [
+        {
+          "label": "Module Unit",
+          "role": "4 段物理切分",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "module;(GMF)",
+              "state": "pending"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "export 接口",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "未导出内部",
+              "state": "pending"
+            },
+            {
+              "idx": 4,
+              "term": 4,
+              "cmd": ":private 隐藏",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "外部 import 不受调用方 #define 宏污染，也不反向泄露模块内部宏；仅 export 声明对下游名称查找可见"
+}

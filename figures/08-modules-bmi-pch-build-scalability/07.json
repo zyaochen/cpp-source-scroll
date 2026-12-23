@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "Clang 23.x 围绕 C++20 模块的三起真实上游缺陷复盘",
+  "subtitle": "全部锚定 2026 年底真实 LLVM Issue（#231589、#243801、#245098 / #254032）",
+  "badge": "真实缺陷对照",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游真实缺陷",
+  "columns": [
+    "触发场景与现象",
+    "源码根因",
+    "工程规避与防线"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #231589 (2026-10)",
+      "subtitle": "Reduced BMI 丢失 operator delete",
+      "badge": "前端崩溃",
+      "tone": "rose",
+      "cells": [
+        "启用 Reduced BMI + MS ABI 导出带析构类时前端崩溃",
+        "ASTWriter 裁剪模式误删了已解析但未直接导出的 operator delete 声明",
+        "升级至含补丁的 23.x 小版本，或对受影响模块临时切回 Full BMI"
+      ]
+    },
+    {
+      "name": "LLVM #243801 (2026-11)",
+      "subtitle": "-gmodules 叠加 C++20 模块炸 LLDB",
+      "badge": "调试断裂",
+      "tone": "amber",
+      "cells": [
+        "同时开 -gmodules 与 C++20 命名模块后 LLDB 无法解析类型信息",
+        "传统 Clang Header Modules 的 DWARF 调试索引与 C++20 PCM 冲突",
+        "C++20 模块工程明确关闭 -gmodules，改用标准 DWARF5 / Split DWARF"
+      ]
+    },
+    {
+      "name": "LLVM #245098 & #254032",
+      "subtitle": "畸形模块声明静默忽略 / dtor 成员缺失",
+      "badge": "解析与补丁",
+      "tone": "blue",
+      "cells": [
+        "写错模块声明语法后续代码被静默吞掉；23.x 回溯修复析构成员触达",
+        "模块前导词法扫描与懒反序列化在异常边界遗漏诊断/触达",
+        "CI 开启 -Werror 并紧跟 LLVM 23.1.x 维护小版本（含 #254032）"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#231589、#243801、#245098、#254032"
+}

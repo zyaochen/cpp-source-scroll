@@ -1,0 +1,67 @@
+{
+  "type": "decision_tree",
+  "title": "把运行期计算搬到编译期的四步成本收益决策树",
+  "subtitle": "防止盲目把海量数据算进编译期导致增量构建飙到分钟级或撑爆编译器内存",
+  "badge": "迁移决策树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "数据输入是否在编译期 100% 确定且结果尺寸较小（如查表、格式串解析、路由哈希）？"
+    },
+    {
+      "id": "o_rt",
+      "kind": "recommend",
+      "label": "留在运行期启动初始化或离线代码生成脚本",
+      "detail": "兆字节级模型权重或超大词典塞进 constexpr 会拖垮每次增量编译",
+      "tone": "rose"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "编译期算法复杂度是否控制在 O(N log N) 内且步数远低于 1,048,576？"
+    },
+    {
+      "id": "o_ce",
+      "kind": "recommend",
+      "label": "用 consteval + std::array 直落 .rodata",
+      "detail": "零运行期初始化、零锁、编译期附带全量 UB 静态审计红利",
+      "tone": "green"
+    },
+    {
+      "id": "o_opt",
+      "kind": "recommend",
+      "label": "先降算法复杂度或拆分静态生成工具",
+      "detail": "切忌盲目拉高 -fconstexpr-steps=100000000 把前端编译拖死",
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_rt",
+      "label": "否（体量过大或依赖外部配置）",
+      "tone": "rose"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是（轻量确定静态表/校验）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_ce",
+      "label": "是（轻量高效）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "o_opt",
+      "label": "否（步数逼近百万上限）",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：ExprConstant.cpp:915；calc/07.py"
+}

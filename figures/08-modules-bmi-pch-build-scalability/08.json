@@ -1,0 +1,67 @@
+{
+  "type": "decision_tree",
+  "title": "存量大型 C++ 仓库演进到 C++20 模块的渐进式迁移决策树",
+  "subtitle": "切忌一次性全面重写，优先从 import std 与高扇出底层无宏库切入",
+  "badge": "迁移决策树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "构建系统是否已升级至支持 P1689 dyndep（CMake 3.28+ / Ninja 1.11+ / Bazel）与统一编译器？"
+    },
+    {
+      "id": "o_pch",
+      "kind": "recommend",
+      "label": "暂用 PCH + Include-What-You-Use + extern template",
+      "detail": "先清理头文件循环依赖、宏耦合与隐式实例化膨胀，切勿硬上模块",
+      "tone": "amber"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "是否属于无对外宏暴露的底层基础库，或可直接引入 C++23 import std;？"
+    },
+    {
+      "id": "o_mod",
+      "kind": "recommend",
+      "label": "试点 import std + Reduced BMI 命名模块",
+      "detail": "收益最高、改造成本最低，避开脆弱的 Header Units 过渡层",
+      "tone": "green"
+    },
+    {
+      "id": "o_wrap",
+      "kind": "recommend",
+      "label": "通过 Global Module Fragment 渐进封装过渡",
+      "detail": "把第三方/遗留宏头隔离进 module; 区域，待上游模块化后再逐步去宏",
+      "tone": "blue"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_pch",
+      "label": "否（旧工具链 / 混合老编译器）",
+      "tone": "amber"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是（现代构建链就绪）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_mod",
+      "label": "是（推荐优先落地）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "o_wrap",
+      "label": "否（强依赖外部宏头）",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：Clang Standard C++ Modules Guide；calc/08.py"
+}

@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ 编译期计算十五年演进：从单行 return 走到瞬态堆、字节码 VM 与 C++26 反射",
+  "subtitle": "把原本丑陋的模板元编程彻底替换为正常 C++ 过程式代码与元对象反射",
+  "badge": "演进主线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "C++11 / 14",
+      "title": "单行 return → 完整循环与局部变量",
+      "problem": "模板元编程只能写递归特化，可读性与编译速度双差",
+      "breakthrough": "C++11 引入 constexpr，C++14 放开循环、分支与局部修改",
+      "new_pain": "仍不能动态分配内存、虚调用或保证永不退回运行期",
+      "tone": "slate"
+    },
+    {
+      "era": "C++20",
+      "title": "consteval、constinit、虚调用与瞬态堆分配",
+      "problem": "编译期无法使用 std::vector/string，全局初始化序惨案频发",
+      "breakthrough": "引入 consteval/constinit、constexpr 虚函数与瞬态 new/delete",
+      "new_pain": "重度 constexpr 把旧 AST 遍历解释器拖慢至分钟级",
+      "tone": "blue"
+    },
+    {
+      "era": "C++23",
+      "title": "if consteval、constexpr 数学与 Clang Bytecode VM",
+      "problem": "is_constant_evaluated 易写错；编译期性能成工程瓶颈",
+      "breakthrough": "语言级 if consteval 双轨分派 + Clang 推进字节码栈机提速 ~10 倍",
+      "new_pain": "新旧两套解释器仍在持续收口诊断与扩展一致性（#181857）",
+      "tone": "green"
+    },
+    {
+      "era": "C++26",
+      "title": "静态反射（P2996）与编译期异常/扩充",
+      "problem": "序列化、ORM 与枚举转字符串仍被迫依赖宏或外部代码生成器",
+      "breakthrough": "基于 consteval + std::meta::info（^^T 与 [:r:] 拼接）实现零宏静态反射",
+      "new_pain": "元程序直接深度驱动编译器前端，字节码 VM 将成为必然底座",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：ISO C++11–26（P0784R7、P1938R3、P2996）；LLVM 23.1.8 & GCC 16.2.0"
+}

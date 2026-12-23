@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "constinit 根治静态初始化次序惨案（SIOF）与局部静态锁税",
+  "subtitle": "把跨 TU 全局变量初始化从动态 .init_array 提前到编译期常量落盘，彻底消灭启动竞态",
+  "badge": "启动时序对照",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "comp",
+      "label": "Clang/GCC 前端",
+      "role": "ExprConstant 求值",
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "elf",
+      "label": "ELF .data/.rodata",
+      "role": "镜像加载即就绪",
+      "tone": "green",
+      "icon": "server"
+    },
+    {
+      "id": "init",
+      "label": ".init_array",
+      "role": "动态构造序不定",
+      "tone": "rose",
+      "icon": "bolt"
+    },
+    {
+      "id": "main",
+      "label": "main() / 业务线程",
+      "role": "直接零锁读取",
+      "tone": "slate",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "elf",
+      "t": 2.4,
+      "kind": "dot",
+      "label": "constinit 变量随 mmap 瞬间就绪",
+      "tone": "green"
+    },
+    {
+      "node": "init",
+      "t": 3.6,
+      "kind": "dot",
+      "label": "非 constinit 全局量按链接乱序构造（SIOF 隐患）",
+      "tone": "rose"
+    }
+  ],
+  "messages": [
+    {
+      "from": "comp",
+      "to": "elf",
+      "t1": 0.6,
+      "t2": 2.0,
+      "label": "静态求值写出初始字节流",
+      "mono": true,
+      "tone": "green"
+    },
+    {
+      "from": "comp",
+      "to": "init",
+      "t1": 1.2,
+      "t2": 3.2,
+      "label": "动态全局量注册 __cxx_global_var_init",
+      "mono": true,
+      "tone": "rose"
+    },
+    {
+      "from": "elf",
+      "to": "main",
+      "t1": 4.2,
+      "t2": 5.6,
+      "label": "无 __cxa_guard_acquire 直接读",
+      "mono": true,
+      "tone": "blue"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "elf",
+      "t": 2.8,
+      "text": "constinit 只约束「必须编译期初始化」，不要求变量为 const，运行期仍可安全修改。",
+      "side": "bottom",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：ISO C++20 [dcl.constinit]；Itanium C++ ABI §3.3.2 局部静态初始化守卫"
+}

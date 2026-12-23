@@ -1,0 +1,43 @@
+{
+  "type": "decision_tree",
+  "title": "if consteval（C++23）双轨加速决策树：编译期安全纯 C++ vs 运行期 SIMD 内建",
+  "subtitle": "同一函数在常量求值时走可移植标量逻辑，在运行期无缝切换 AVX2/NEON/硬件指令",
+  "badge": "双轨分派树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "当前函数调用是否正在常量求值上下文中执行？"
+    },
+    {
+      "id": "o_ce",
+      "kind": "recommend",
+      "label": "进入 if consteval 分支（允许调用其他 consteval 函数）",
+      "detail": "执行纯标准 C++ 标量循环，满足 constexpr 严格无 UB 契约",
+      "tone": "blue"
+    },
+    {
+      "id": "o_rt",
+      "kind": "recommend",
+      "label": "进入 else 运行期分支（解锁 SIMD / 硬件内建 / 系统调用）",
+      "detail": "调用 _mm256_*、crc32 指令或 memcpy 快路径，彻底兼得编译期求值与运行期极速",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_ce",
+      "label": "是（编译期常量上下文）",
+      "tone": "blue"
+    },
+    {
+      "from": "q1",
+      "to": "o_rt",
+      "label": "否（运行期普通调用）",
+      "tone": "green"
+    }
+  ],
+  "note": "C++23 if consteval 修复了 C++20 if (std::is_constant_evaluated()) 误写成 if constexpr 恒真的高频惨案"
+}

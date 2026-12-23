@@ -1,0 +1,54 @@
+{
+  "type": "matrix_diff",
+  "title": "constexpr、consteval 与 constinit 三兄弟的编译期契约分工",
+  "subtitle": "三者并非替代关系：分别掌管「双模可求值」「强制纯编译期」与「静态存储零初始化序陷阱」",
+  "badge": "三关键字对照",
+  "width": 1160,
+  "name_col_width": 180,
+  "name_col_title": "修饰符",
+  "columns": [
+    "可修饰对象",
+    "编译期求值约束",
+    "运行期是否发射符号",
+    "典型工程用途"
+  ],
+  "rows": [
+    {
+      "name": "constexpr (C++11+)",
+      "subtitle": "双模灵活求值",
+      "badge": "按需编译期",
+      "tone": "blue",
+      "cells": [
+        "变量 / 函数 / 构造 / if",
+        "语境要求常量时才必走编译期，否则可退回运行期",
+        "是（函数按需发射运行期代码）",
+        "通用数学/哈希/容器工具函数"
+      ]
+    },
+    {
+      "name": "consteval (C++20)",
+      "subtitle": "即时函数 (Immediate)",
+      "badge": "强制编译期",
+      "tone": "green",
+      "cells": [
+        "仅函数（与构造）",
+        "每次调用必须产生常量，绝不允许悄悄退回运行期",
+        "否（不发射任何运行期机器码与符号）",
+        "格式化串检查、编译期 DSL、C++26 反射"
+      ]
+    },
+    {
+      "name": "constinit (C++20)",
+      "subtitle": "仅控初始化阶段",
+      "badge": "防 SIOF 惨案",
+      "tone": "amber",
+      "cells": [
+        "仅静态/线程存储期变量",
+        "强制常量初始化进 .data/.rodata，运行期仍可变",
+        "是（消除 __cxa_guard 与跨 TU 构造序竞态）",
+        "全局锁/日志句柄/线程本地状态"
+      ]
+    }
+  ],
+  "note": "来源：ISO C++20 [dcl.constexpr]/[dcl.constinit]；clang/lib/AST/ExprConstant.cpp"
+}

@@ -1,0 +1,102 @@
+{
+  "type": "spacetime",
+  "title": "C++20 模块两阶段构建流水线：先依赖扫描（P1689）出 DAG，再按拓扑编 BMI 与 .o",
+  "subtitle": "因为 import 藏在源码内部且顺序决定先产 BMI 后编消费者，构建系统必须先跑 clang-scan-deps",
+  "badge": "构建扫描时序",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "ninja",
+      "label": "CMake / Ninja",
+      "role": "dyndep 动态依赖",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "scan",
+      "label": "clang-scan-deps",
+      "role": "P1689 JSON 扫描",
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "bmi",
+      "label": "Clang (BMI+.o)",
+      "role": "Two-Phase/单步产",
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "cons",
+      "label": "下游消费者 TU",
+      "role": "-fmodule-file 导入",
+      "tone": "green",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "scan",
+      "t": 1.8,
+      "kind": "dot",
+      "label": "预处理抽取 export/import 拓扑图",
+      "tone": "amber"
+    },
+    {
+      "node": "bmi",
+      "t": 3.8,
+      "kind": "dot",
+      "label": "产出 Reduced .pcm + 并行生成 .o",
+      "tone": "blue"
+    }
+  ],
+  "messages": [
+    {
+      "from": "ninja",
+      "to": "scan",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "扫描全部 .cppm/.cpp 源码",
+      "mono": true,
+      "tone": "amber"
+    },
+    {
+      "from": "scan",
+      "to": "ninja",
+      "t1": 2.0,
+      "t2": 2.8,
+      "label": "写出 P1689R5 dyndep JSON",
+      "mono": true,
+      "tone": "slate"
+    },
+    {
+      "from": "ninja",
+      "to": "bmi",
+      "t1": 3.0,
+      "t2": 3.6,
+      "label": "先编上游模块输出 .pcm",
+      "mono": true,
+      "tone": "blue"
+    },
+    {
+      "from": "bmi",
+      "to": "cons",
+      "t1": 4.2,
+      "t2": 5.6,
+      "label": "下游秒级解锁并行编译（无需等上游 .o）",
+      "mono": true,
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "bmi",
+      "t": 4.6,
+      "text": "Clang 支持「先快出 Reduced BMI 解锁下游，同时后端继续生成本模块 .o」的流水线并行，显著缩短关键路径。",
+      "side": "bottom",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：ISO P1689R5 Format for Describing Dependencies；CMake 3.28+ / Ninja dyndep"
+}

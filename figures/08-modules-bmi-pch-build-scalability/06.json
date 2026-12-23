@@ -1,0 +1,84 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "模块所有权（Module Ownership）与强符号修饰名防冲突拓扑",
+  "subtitle": "模块内非导出实体带模块名修饰（_ZW...），消除传统头文件匿名冲突与弱符号重复",
+  "badge": "符号所有权拓扑",
+  "body_height": 450,
+  "nodes": [
+    {
+      "id": "iface",
+      "label": "Primary Interface",
+      "tag": "export module foo;",
+      "angle": -90,
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "part",
+      "label": "Module Partition",
+      "tag": "export module foo:net;",
+      "angle": 0,
+      "tone": "green",
+      "icon": "server"
+    },
+    {
+      "id": "impl",
+      "label": "Module Impl Unit",
+      "tag": "module foo;",
+      "angle": 90,
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "gmf",
+      "label": "Global Module Frag",
+      "tag": "module; #include <c...>",
+      "angle": 180,
+      "tone": "purple",
+      "icon": "server"
+    }
+  ],
+  "groups": [
+    {
+      "label": "归属模块 foo 强符号域（_ZW3foo...）",
+      "members": [
+        "iface",
+        "part",
+        "impl"
+      ],
+      "tone": "blue"
+    }
+  ],
+  "edges": [
+    {
+      "from": "part",
+      "to": "iface",
+      "label": "export import :net;",
+      "tone": "green",
+      "curve": 14
+    },
+    {
+      "from": "impl",
+      "to": "iface",
+      "label": "隐式导入主接口",
+      "tone": "amber",
+      "curve": 14
+    },
+    {
+      "from": "gmf",
+      "to": "iface",
+      "label": "归属全局模块（保留传统符号名）",
+      "tone": "purple",
+      "curve": 14
+    }
+  ],
+  "side_notes": [
+    {
+      "title": "符号归属革命",
+      "text": "传统头文件里每个 TU 重复发射的声明改由所属模块统一修饰与发射（Itanium ABI _ZW 前缀）；但遗留 C/C++ 头文件必须放进 module; 全局模块片段，否则其符号被套上模块前缀会立刻引发跨库链接失败。",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：Itanium C++ ABI Module Mangling；clang/lib/Serialization/ASTWriter.cpp"
+}

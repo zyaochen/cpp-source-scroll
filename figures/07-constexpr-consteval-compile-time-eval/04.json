@@ -1,0 +1,94 @@
+{
+  "type": "log_tape",
+  "title": "Clang 常量求值器安全阈值与 .rodata 零启动成本落盘剖面",
+  "subtitle": "步数上限 1,048,576（2^20）与调用深度 512 防止死循环冻死编译器，计算成果直入只读段",
+  "badge": "阈值与段映射",
+  "panels": [
+    {
+      "label": "(a) ExprConstant.cpp 默认资源熔断护栏",
+      "replicas": [
+        {
+          "label": "StepLimit",
+          "role": "2^20 步熔断",
+          "icon": "bolt",
+          "tone": "amber",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "1,048,576 步",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "O(N^2)@1024",
+              "state": "conflict"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "O(NlgN)@4万",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "CallDepth",
+          "role": "512 层栈深",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "默认 512 层",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "-fconstexpr",
+              "state": "pending"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) consteval/constexpr 查表直入 .rodata（以 256 项 CRC32 表 = 1,024 B 为例）",
+      "replicas": [
+        {
+          "label": ".rodata 落盘",
+          "role": "0 启动指令",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "1,024 B 常量",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 1,
+              "cmd": "0 动态初始化",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 2,
+              "cmd": "0 cxa_guard",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：clang/lib/AST/ExprConstant.cpp:797,915；calc/07.py"
+}

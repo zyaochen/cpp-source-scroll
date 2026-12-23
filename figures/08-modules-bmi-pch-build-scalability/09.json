@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ 编译模块化演进：从 1972 C 预处理器文本包含到 Reduced BMI 与 import std",
+  "subtitle": "历时半个世纪终结「复制粘贴十万行头文件」的历史原罪",
+  "badge": "演进主线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "1972–2000s",
+      "title": "C 预处理器 #include 与 PCH 补丁",
+      "problem": "单次文本替换导致 O(N×M) 重复解析，宏跨越一切边界互相污染",
+      "breakthrough": "PCH 预编译头与 #pragma once 缓解了最外层公共头重复解析",
+      "new_pain": "每 TU 只能挂一个 PCH，任意宏微调即整仓失效",
+      "tone": "slate"
+    },
+    {
+      "era": "2012–2019",
+      "title": "Clang Header Modules 与 Modules TS",
+      "problem": "超大规模单体仓构建耗时逼近小时级，急需可组合的二进制 AST 缓存",
+      "breakthrough": "Clang 在苹果/开源生态验证二进制 PCM 模块化构建与依赖隔离",
+      "new_pain": "各家编译器模块语义分叉，缺少统一构建系统依赖扫描协议",
+      "tone": "blue"
+    },
+    {
+      "era": "C++20 (2020)",
+      "title": "ISO C++20 Named Modules + P1689 扫描",
+      "problem": "需要标准化的模块语法、强符号所有权与构建工具交互协议",
+      "breakthrough": "确立 export module、模块分区、私有片段与 clang-scan-deps 动态依赖",
+      "new_pain": "Full BMI 级联重编与标准库尚未模块化限制了早期收益",
+      "tone": "green"
+    },
+    {
+      "era": "C++23 / 26 (2024–2026)",
+      "title": "import std; 与 Clang Reduced BMI 默认化",
+      "problem": "标准库头文件占前端解析半壁江山；实现修改牵连下游重编",
+      "breakthrough": "P2465R3 正式推出 import std;；LLVM 23 Reduced BMI 把体积缩 4 倍并实现实现体零级联重编",
+      "new_pain": "调试信息集成（-gmodules #243801）与分布式构建缓存仍在持续成熟",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：ISO C++20/23（P1689R5、P2465R3）；LLVM 23.1.8 & GCC 16.2.0 源码演进"
+}

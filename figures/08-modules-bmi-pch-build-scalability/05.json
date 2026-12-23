@@ -1,0 +1,66 @@
+{
+  "type": "matrix_diff",
+  "title": "PCH 预编译头、Header Units 与 Named Modules 四维架构对照",
+  "subtitle": "从脆弱单入口 PCH 过渡到真正隔离宏与符号归属的命名模块",
+  "badge": "构建方案对照",
+  "width": 1160,
+  "name_col_width": 190,
+  "name_col_title": "加速方案",
+  "columns": [
+    "宏隔离与顺序无关性",
+    "可组合性",
+    "跨编译标志敏感度",
+    "分布式构建与改造门槛"
+  ],
+  "rows": [
+    {
+      "name": "PCH 预编译头",
+      "subtitle": "单一大头文件快照",
+      "badge": "脆但成熟",
+      "tone": "amber",
+      "cells": [
+        "无隔离：宏完全互通且受顺序影响",
+        "极差：每 TU 仅能挂 1 个 PCH",
+        "极高：任意 -D 宏不同即失效",
+        "改造最低，老项目立竿见影"
+      ]
+    },
+    {
+      "name": "Header Units",
+      "subtitle": "import <vector>;",
+      "badge": "过渡最痛",
+      "tone": "rose",
+      "cells": [
+        "向外导出宏，易与外部宏撞车",
+        "可多导入但构建图极复杂",
+        "对所有 -I / -D 标志高度敏感",
+        "生态支持最弱，多数团队跳过直奔命名模块"
+      ]
+    },
+    {
+      "name": "Named Modules",
+      "subtitle": "import std; / my.mod;",
+      "badge": "终极形态",
+      "tone": "green",
+      "cells": [
+        "彻底隔绝宏泄漏，顺序无关",
+        "任意自由组合，支持模块分区",
+        "仅对 ABI/语言级别等关键标志敏感",
+        "需 CMake 3.28+/Ninja/Bazel 与扫描器"
+      ]
+    },
+    {
+      "name": "Unity / Jumbo Build",
+      "subtitle": "拼接 .cpp 合并编译",
+      "badge": "粗暴有效",
+      "tone": "blue",
+      "cells": [
+        "无隔离，易爆匿名命名空间冲突",
+        "破坏精细增量编译",
+        "低",
+        "老旧大仓短期压全量构建时间"
+      ]
+    }
+  ],
+  "note": "来源：Clang Standard C++ Modules 文档；GCC C++ Modules 文档"
+}

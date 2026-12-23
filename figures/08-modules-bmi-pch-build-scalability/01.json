@@ -1,0 +1,79 @@
+{
+  "type": "log_tape",
+  "title": "传统 #include 迫使 1,000 个 TU 重复解析 1.8 亿行头文件，import std 压回单次",
+  "subtitle": "文本包含模型下编译复杂度为 O(TU × Headers)，C++20 模块将其降至 O(TU + Modules)（calc/08.py）",
+  "badge": "解析量对比",
+  "panels": [
+    {
+      "label": "(a) 传统文本 #include（1,000 个 TU × 18 万行预处理展开 = 1.8 亿行）",
+      "replicas": [
+        {
+          "label": "#include O(N*M)",
+          "role": "1.8 亿行重解析",
+          "icon": "server",
+          "tone": "rose",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "TU1:18万行",
+              "state": "conflict"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "TU2:18万行",
+              "state": "conflict"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "...",
+              "state": "conflict"
+            },
+            {
+              "idx": 4,
+              "term": 4,
+              "cmd": "TU1000:18万",
+              "state": "conflict"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) C++20 import std;（编译 std.pcm 1 次 + 1,000 次 O(1) 按需反序列化）",
+      "replicas": [
+        {
+          "label": "Modules O(N+M)",
+          "role": "18 万行仅 1 次",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "std.pcm 1次",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "AST 懒加载",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "宏彻底隔离",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/08.py；ISO C++23 P2465R3 Standard Library Modules (import std)"
+}

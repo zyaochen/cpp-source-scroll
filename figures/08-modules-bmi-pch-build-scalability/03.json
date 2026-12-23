@@ -1,0 +1,54 @@
+{
+  "type": "matrix_diff",
+  "title": "Clang 完整 BMI vs Reduced BMI（ASTWriter.cpp）：体积极缩 4 倍且斩断级联重编",
+  "subtitle": "修改非内联实现体时，Full BMI 哈希变化引爆 300 个下游重编，Reduced BMI 零重编（calc/08.py）",
+  "badge": "BMI 架构对照",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "BMI 产物模式",
+  "columns": [
+    "典型 .pcm 体积",
+    "保留的 AST 内容",
+    "改实现体下游重编数 (300 TU)",
+    "已知边界与缺陷"
+  ],
+  "rows": [
+    {
+      "name": "Full BMI（传统默认）",
+      "subtitle": "--precompile 全量序列化",
+      "badge": "8.4 MiB / 级联",
+      "tone": "rose",
+      "cells": [
+        "~8.4 MiB（含完整实现 AST）",
+        "导出声明 + 非内联函数体 + 内部符号",
+        "300 个下游 TU 全部重编",
+        "实现微小改动即击穿构建缓存"
+      ]
+    },
+    {
+      "name": "Clang Reduced BMI",
+      "subtitle": "-fmodule-output 裁剪模式",
+      "badge": "2.1 MiB / 0 重编",
+      "tone": "green",
+      "cells": [
+        "~2.1 MiB（体积缩减 4.0 倍）",
+        "仅保留导出接口、内联/模板体与可达类型",
+        "0 个下游重编（BMI 内容字节不变）",
+        "极端裁剪曾误丢 operator delete（LLVM #231589）"
+      ]
+    },
+    {
+      "name": "GCC CMI + Module Mapper",
+      "subtitle": "gcc/cp/module.cc",
+      "badge": "独立格式",
+      "tone": "blue",
+      "cells": [
+        "紧凑二进制接口文件 (.gcm)",
+        "通过 TCP/Unix 协议动态对接构建系统",
+        "按接口变更哈希决定增量重编",
+        "与 Clang PCM 格式不互通，需按编译器分离缓存"
+      ]
+    }
+  ],
+  "note": "来源：clang/lib/Serialization/ASTWriter.cpp:3236,4644；gcc/cp/module.cc；calc/08.py"
+}

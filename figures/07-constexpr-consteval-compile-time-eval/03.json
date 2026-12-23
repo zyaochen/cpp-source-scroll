@@ -1,0 +1,81 @@
+{
+  "type": "state_machine",
+  "title": "C++20 constexpr 瞬态堆分配（Transient Allocation）生命周期铁律",
+  "subtitle": "编译期可用 std::vector 与 std::string 动态 new，但求值结束前必须全部 delete 绝不能逃逸到运行期",
+  "badge": "瞬态堆状态机",
+  "row_height": 170,
+  "states": [
+    {
+      "id": "alloc",
+      "label": "编译期 new 分配",
+      "sub": "ByteCode InterpBlock 记账",
+      "row": 0,
+      "col": 0,
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "use",
+      "label": "容器动态读写",
+      "sub": "constexpr vector/string 扩容与排序",
+      "row": 0,
+      "col": 1,
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "free",
+      "label": "求值内全部 delete",
+      "sub": "结果拷入固定 std::array / 标量",
+      "row": 1,
+      "col": 1,
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "leak",
+      "label": "逃逸 / 未释放 → 编译失败",
+      "sub": "非瞬态堆指针不可落入 .rodata",
+      "row": 1,
+      "col": 0,
+      "tone": "rose",
+      "icon": "bolt"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "alloc",
+      "to": "use",
+      "label": "placement new / construct_at",
+      "tone": "blue",
+      "curve": -12
+    },
+    {
+      "from": "use",
+      "to": "free",
+      "label": "离开 constexpr 作用域析构全部堆块",
+      "tone": "green",
+      "curve": 0
+    },
+    {
+      "from": "use",
+      "to": "leak",
+      "label": "试图把 constexpr std::vector 存为全局变量",
+      "tone": "rose",
+      "curve": 12
+    },
+    {
+      "from": "use",
+      "to": "leak",
+      "label": "越界 / UAF / 双重 delete（编译期零容忍）",
+      "tone": "rose",
+      "curve": -12
+    }
+  ],
+  "guards_title": "constexpr UB 零容忍机制",
+  "guards": [
+    "任何运行期静默放过的 UB（有符号溢出、越界、空指针解引用、读未初始化成员）在常量求值器里都直接编译报错",
+    "想把编译期计算出的变长数据带到运行期，须用两段法：先 consteval 算长度 N，再把数据拷进定长 std::array<T, N>"
+  ],
+  "note": "来源：ISO C++20 P0784R7；clang/lib/AST/ByteCode/InterpBlock.cpp"
+}

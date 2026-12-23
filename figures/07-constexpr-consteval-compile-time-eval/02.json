@@ -1,0 +1,42 @@
+{
+  "type": "matrix_diff",
+  "title": "Clang 旧 AST 遍历器与新一代 Bytecode 解释器的架构代差（~10x 提速）",
+  "subtitle": "ExprConstant.cpp 逐节点堆建 APValue vs ByteCode/Interp.cpp 紧凑字节码栈机（calc/07.py）",
+  "badge": "解释器架构对照",
+  "width": 1160,
+  "name_col_width": 200,
+  "name_col_title": "Clang 求值引擎",
+  "columns": [
+    "执行模型与数据结构",
+    "50 万次循环耗时估算",
+    "UB 与生命周期检查",
+    "演进状态 (LLVM 23.1.8)"
+  ],
+  "rows": [
+    {
+      "name": "AST 树遍历解释器",
+      "subtitle": "ExprConstant.cpp (默认)",
+      "badge": "~60.0 ms",
+      "tone": "amber",
+      "cells": [
+        "反复递归走 AST Stmt* 指针，每步频繁建 APValue",
+        "~60.0 ms（堆分配抖动大、指针追逐密）",
+        "十余年打磨，边界 UB 与扩展诊断最全",
+        "成熟默认引擎，步数默认限 1,048,576"
+      ]
+    },
+    {
+      "name": "Bytecode 字节码 VM",
+      "subtitle": "ByteCode/Interp.cpp",
+      "badge": "~6.0 ms (10x)",
+      "tone": "green",
+      "cells": [
+        "函数一次性编译成紧凑字节码 + InterpStack 连续栈帧",
+        "~6.0 ms（提速约 10 倍，内存峰值显著下降）",
+        "每个块配 InterpBlock 元数据精确追踪瞬态堆生命",
+        "通过 -fexperimental-new-constant-interpreter 推进中，少数边界仍补齐（#181857/#165969）"
+      ]
+    }
+  ],
+  "note": "来源：clang/lib/AST/ExprConstant.cpp:915；clang/lib/AST/ByteCode/Interp.cpp；calc/07.py"
+}
