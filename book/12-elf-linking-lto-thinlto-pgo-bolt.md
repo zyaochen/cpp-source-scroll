@@ -28,6 +28,10 @@
 3. 相同代码折叠（ICF，`lld/ELF/ICF.cpp` [[3]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/lld/ELF/ICF.cpp)）：在 C++ 模板工程里，`std::vector<Foo*>::push_back` 与 `std::vector<Bar*>::push_back` 在类型擦除为 8 B 指针后的机器码字节一模一样，但 COMDAT 因符号名不同无法去重。`lld` 的并发 ICF 按哈希分区与等价类迭代将字节与重定位完全相同的函数合并为单份。按 `calc/12.py` 实算，一份 160 MiB `.text` 的重度模板二进制开启 `--icf=safe`（仅折叠地址从未被取走、不破坏 C++ 函数指针唯一性语义的函数）即可直接削减 18%（28.8 MiB）至 131.2 MiB。
 4. 地址分配、重定位与安全段锁定：填充动态库跳转所需的 GOT（全局偏移表）与 PLT（过程链接表），并在启用 `-Wl,-z,relro,-z,now`（Full RELRO）时让动态链接器在启动瞬间解析完全部外部符号并将 GOT 映射为只读，彻底封死经典的 GOT 覆写攻击。
 
+正如 Ulrich Drepper 在共享库经典指南 [[20]](https://www.akkadia.org/drepper/dsohowto.pdf) 中系统剖析的，Linux ELF 动态符号解析的隐藏成本远不止启动延迟：在默认符号可见性（`-fvisibility=default`）下，动态库 `.so` 内部的每一个非静态 C++ 函数（包括大量模板成员函数与虚表辅助符号）都会被迫暴露进动态符号表 `.dynsym`，按照 ELF 符号介入（Symbol Interposition）语义，即便是库内部 A 函数调用同库的 B 函数，编译器也不得不绕行 PLT/GOT 间接跳转以防外部可执行文件同名符号覆盖它。这既让 `.dynsym` 膨胀数倍、拖慢 `ld.so` 哈希查找与启动时间，又直接阻断了编译器对库内部函数的内联与常数传播。因此现代 C++ 共享库构建的第一条纪律，就是全局编译开启 `-fvisibility=hidden -fvisibility-inlines-hidden`，仅对极少数真正对外暴露的 C/C++ 接口显式标记 `[[gnu::visibility("default")]]`——这一项改动往往就能让大型动态库的导出符号数骤降 80%–95%，既缩减二进制体积又同步解放内部优化。
+
+此外，针对现代位置无关代码（PIC/PIE），x86-64 与 ARM64 链接器还普遍配合 `-fno-plt` 与 GOT 间接调用松弛（Relaxation）：当 `lld` 在最终链接时发现某条经由 GOT 间接寻址的调用目标实际落在同一可执行文件内部时，直接把 6 字节的 `call [rip+offset]` 内存间接调用原地改写为 5 字节直接相对跳转 `call rel32` + 1 字节 `nop`，省去一次 L1 数据缓存读取与间接分支预测槽位占用。
+
 ![现代 C++ ELF 链接四步流水线：从 .o 重定位表到 ICF 与 Full RELRO](assets/12-elf-linking-lto-thinlto-pgo-bolt/fig-02.svg)
 *图 12-02：`lld/ELF` 从 COMDAT 去重、`--gc-sections`、ICF（省 18% 体积）到重定位与 Full RELRO 的四步流水线。*
 
@@ -59,9 +63,9 @@
 
 Google 与 LLVM 社区联合设计的 ThinLTO（`-flto=thin` [[6]](https://clang.llvm.org/docs/ThinLTO.html)）彻底化解了「想要跨 TU 优化又不想 OOM」的死结。翻开 `llvm/lib/LTO/LTO.cpp` 行 1379 `runThinLTO` 与行 1639–1851 `runThinLTOBackendThread` [[5]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/LTO/LTO.cpp)，其三阶段设计堪称分布式并行化教科书：
 
-1. 并行前端生成 Bitcode + 轻量函数摘要（Module Summary）：每个 TU 独立编译时，在 Bitcode 末尾附带一张极小的摘要表（记录每个函数的大致指令数、调用了谁、哪些全局变量可内化），几乎零额外前端耗时。
-2. 极速串行 ThinLink（不解析完整 IR）：`lld` 在链接起点只读取全部 500 个 TU 的轻量摘要（合计仅 ~180 MiB，不到 Full LTO 内存的二百分之一），在秒级内跑完全局调用图分析，算出一份精确决策表——哪些跨 TU 热函数值得导入到调用方、哪些全局符号无外部引用可内化（Internalization）或死符号消除。
-3. 全核并发后端 + 磁盘缓存：ThinLink 把各 TU 的导入清单分发给 32 个 `runThinLTOBackendThread` 并发线程，每个线程只按需反序列化本模块加上被导入的那几个热函数 IR，独立跑完中端优化与机器码生成并交给 `lld` 落盘。配合 `-Wl,--thinlto-cache-dir=.thinlto-cache`，改动单个 `.cpp` 时绝大多数未受影响的后端模块直接命中缓存秒过。
+1. 并行前端生成 Bitcode + 轻量函数摘要（Module Summary）：每个 TU 独立编译时，由 `llvm/lib/Transforms/IPO/ThinLTOBitcodeWriter.cpp` [[16]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Transforms/IPO/ThinLTOBitcodeWriter.cpp) 在 Bitcode 末尾附带一张极小的二进制摘要表（记录每个函数的大致指令数、调用边与权重、引用的全局变量、只读/无副作用属性以及虚表类型元数据），几乎零额外前端耗时。当代码启用 `-fwhole-program-vtables` 时，摘要里还会携带精简的虚表继承关系图，让链接阶段即使只读摘要也能精准判定哪些多态基类在全程序中只有一个唯一派生实现，进而把昂贵的间接虚函数调用彻底去虚化为直接调用甚至内联。
+2. 极速串行 ThinLink（不解析完整 IR）：`lld` 在链接起点只读取全部 500 个 TU 的轻量摘要（合计仅 ~180 MiB，不到 Full LTO 内存的二百分之一），在秒级内跑完全局调用图分析，算出一份精确决策表——哪些跨 TU 热函数值得导入到调用方、哪些全局符号无外部引用可内化（Internalization）或死符号消除。更重要的是，ThinLTO 可以把每个模块的导入清单写进 `.thinlto.bc` 索引文件，支持分布式构建系统（如 Bazel、REAPI 或远程编译集群）把 500 个后端任务彻底拆散分发到几十台远程工作节点上并发执行，连单机 32 核的物理瓶颈也能一举突破。
+3. 全核并发后端 + 磁盘缓存：ThinLink 把各 TU 的导入清单分发给 32 个 `runThinLTOBackendThread` 并发线程，每个线程只按需反序列化本模块加上被导入的那几个热函数 IR，独立跑完中端优化与机器码生成并交给 `lld` 落盘。配合 `-Wl,--thinlto-cache-dir=.thinlto-cache`，每个后端任务以「本模块 Bitcode 哈希 + 所有导入函数摘要哈希 + 编译器参数」作为缓存键——改动单个 `.cpp` 时，只要其导出的热函数摘要未变，其余 499 个模块 100% 命中磁盘缓存直接秒过，日常增量开发几乎感受不到 LTO 带来的额外等待。
 
 结果立竿见影（`calc/12.py`）：500 TU / 32 核下，ThinLTO 将峰值内存从 38.0 GiB 压降至 ~4.8 GiB（低 7.9 倍），链接耗时从 420 秒压降至 ~28 秒（快 15.0 倍），而运行期性能几乎追平甚至在某些场景持平 Full LTO。
 
