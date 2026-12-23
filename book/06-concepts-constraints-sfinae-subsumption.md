@@ -142,7 +142,7 @@ concept same_as = __same_as_impl<_Tp, _Up> && __same_as_impl<_Up, _Tp>;
 
 这绝非脱裤子放屁：假设重载 1 约束为 `same_as<T, int>`，重载 2 约束为 `same_as<int, T> && std::integral<T>`。如果 `same_as` 只有单向的 `_IsSame<T, U>`，规范化后重载 1 的参数映射是 `(T, int)`，而重载 2 是 `(int, T)`——参数映射不同导致原子不相等，重载 2 竟然无法包含重载 1 而直接报二义性。写成 `__same_as_impl<T, U> && __same_as_impl<U, T>` 后，两个重载展开后都同时拥有 `(T, int)` 与 `(int, T)` 两个对称原子，从集合论上彻底保证了 `same_as<T, U>` 与 `same_as<U, T>` 的互相包含（双向对称性）。
 
-同样的规范化心法也适用于自定义业务概念库：不要把原始 `type_traits` 裸露地散写在十几个函数签名的 `requires` 子句里，而应像 `<concepts>` 一样先提炼少量正交的基础原子 Concept（如 `Hashable`、`Serializable`、`ContiguousRange`），再通过清晰的合取层次向上组合——既保证了 Subsumption 偏序的精确成立，又让 `SatisfactionCache` 在全仓范围内实现接近 100% 的原子评估复用。
+同样的规范化心法也适用于自定义业务概念库：不要把原始 `type_traits` 裸露地散写在十几个函数签名的 `requires` 子句里，而应像 `<concepts>` 一样先提炼少量正交的基础原子 Concept（如 `Hashable`、`Serializable`、`ContiguousRange`），再通过清晰的合取层次向上组合——既保证了 Subsumption 偏序的精确成立，又让 `SatisfactionCache` 在全仓范围内实现接近 100% 的原子评估复用。此外需要牢记一条易被忽略的标准细则：命名 `concept` 在定义体里本身不可递归引用自身，且不能被偏特化或全特化，从而保证了规范化展开树必然有限终止，不会出现传统类模板特化中失控的无限递归展开死循环。
 
 ## 4. 2^k 指数级 DNF 爆炸与跨编译器真实事故
 
