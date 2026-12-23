@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "Clang Control Flow Integrity (CFI) 虚调用检查时序：ThinLTO 位图截杀伪造虚表",
+  "subtitle": "compiler-rt/lib/cfi/cfi.cpp:406 __cfi_slowpath 与 LLVM LowerTypeTestsPass 协同拦截",
+  "badge": "CFI 控制流完整",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "app",
+      "label": "调用点 obj->run()",
+      "role": "读 obj->vptr",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "bit",
+      "label": "LTO 虚表位图",
+      "role": "紧凑 Bitset",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "slow",
+      "label": "__cfi_slowpath",
+      "role": "跨 .so 慢路径",
+      "tone": "amber",
+      "icon": "crown"
+    },
+    {
+      "id": "trap",
+      "label": "硬件 ud2/brk",
+      "role": "立即熔断进程",
+      "tone": "rose",
+      "icon": "warning"
+    }
+  ],
+  "events": [
+    {
+      "node": "bit",
+      "t": 2.0,
+      "kind": "dot",
+      "label": "算 (vptr - Base) >> 3 并查 1 bit 掩码（~0.8 ns）",
+      "tone": "blue"
+    },
+    {
+      "node": "trap",
+      "t": 4.8,
+      "kind": "dot",
+      "label": "伪造 vptr 不在合法派生类位图内 → 立刻硬停机",
+      "tone": "rose"
+    }
+  ],
+  "messages": [
+    {
+      "from": "app",
+      "to": "bit",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "虚调用前校验 vptr 是否归属合法类簇",
+      "mono": false,
+      "tone": "blue"
+    },
+    {
+      "from": "bit",
+      "to": "slow",
+      "t1": 2.3,
+      "t2": 3.3,
+      "label": "仅跨动态库（cross-dso）未命中时兜底复核",
+      "mono": true,
+      "tone": "amber"
+    },
+    {
+      "from": "bit",
+      "to": "trap",
+      "t1": 3.6,
+      "t2": 4.6,
+      "label": "校验失败 → 斩断 UAF 伪造虚表 RCE 链",
+      "mono": false,
+      "tone": "rose"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "bit",
+      "t": 2.2,
+      "text": "配合 -flto=thin -fvisibility=hidden，LLVM 把同一继承树全部合法虚表紧排在一起，检查缩减为单条移位+位测试指令",
+      "side": "bottom",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：LLVM compiler-rt/lib/cfi/cfi.cpp:406；calc/21.py（单次 bitset 校验 ~0.8 ns）"
+}

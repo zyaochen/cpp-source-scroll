@@ -1,0 +1,72 @@
+{
+  "type": "matrix_diff",
+  "title": "C++26 内存安全三大路线对照：Contracts、Erroneous Behavior 与 Safe Buffers",
+  "subtitle": "从 C++26 P2900R14 契约、P2795R5 误用行为到 Clang Safe Buffers 与多语言边界隔离",
+  "badge": "C++26 安全演进",
+  "width": 1180,
+  "name_col_width": 215,
+  "name_col_title": "安全演进路线",
+  "columns": [
+    "标准/工具状态",
+    "核心解决的痛点",
+    "工程落地路径"
+  ],
+  "rows": [
+    {
+      "name": "Contracts (P2900R14)",
+      "subtitle": "函数契约入标",
+      "badge": "C++26 正式",
+      "tone": "green",
+      "cells": [
+        "ISO C++26 已通过",
+        "pre/post/contract_assert 显式表达前置后置不变量",
+        "支持 ignore / observe / enforce / quick_enforce 四语义"
+      ]
+    },
+    {
+      "name": "Erroneous Behavior",
+      "subtitle": "告别局部未初始化 UB",
+      "badge": "C++26 正式",
+      "tone": "green",
+      "cells": [
+        "P2795R5 已入标",
+        "未初始化栈变量改为确定值误用，彻底杜绝 UB 幽灵优化",
+        "Clang/GCC 现已可用 -ftrivial-auto-var-init=zero 提前落地"
+      ]
+    },
+    {
+      "name": "Clang Safe Buffers",
+      "subtitle": "裸指针告警治理",
+      "badge": "Clang 23 现成",
+      "tone": "blue",
+      "cells": [
+        "-Wunsafe-buffer-usage",
+        "静态拦截裸指针算术，推动平滑迁移至 std::span",
+        "配合 #pragma clang unsafe_buffer_usage 逐文件增量清零"
+      ]
+    },
+    {
+      "name": "C++ Profiles 提案",
+      "subtitle": "编译期安全子集",
+      "badge": "WG21 推进中",
+      "tone": "amber",
+      "cells": [
+        "P3081 等框架演进",
+        "按规则集强制边界安全、类型安全与防无效化约束",
+        "尚在标准演进期，现阶段以 Hardening + 静态分析补齐"
+      ]
+    },
+    {
+      "name": "安全边界与 Rust FFI",
+      "subtitle": "存量加固+增量隔离",
+      "badge": "3.17x 降幅",
+      "tone": "blue",
+      "cells": [
+        "Android/Chrome 实证",
+        "高危不可信解析器用内存安全语言，存量 C++ 上四层加固",
+        "Android 内存安全 CVE 占比由 76% 降至 24%（calc/21.py）"
+      ]
+    }
+  ],
+  "note": "来源：ISO WG21 P2900R14 / P2795R5；Android Security Blog 2024（76% → 24% 下降 3.17 倍）"
+}

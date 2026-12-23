@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "生产 C++ 可观测性四大武器成本与场景矩阵（calc/22.py 实算）",
+  "subtitle": "在线 99 Hz perf/LBR 仅 0.08% CPU 税；离线 Coredump 需防范 32 GiB 全量转储 16 秒停顿",
+  "badge": "排障武器矩阵",
+  "width": 1180,
+  "name_col_width": 205,
+  "name_col_title": "生产诊断武器",
+  "columns": [
+    "在线开销与机理",
+    "最擅长定界的故障",
+    "生产红线与避坑"
+  ],
+  "rows": [
+    {
+      "name": "perf + LBR (99 Hz)",
+      "subtitle": "PMU 硬件采样",
+      "badge": "0.08% 极轻",
+      "tone": "green",
+      "cells": [
+        "~0.08% CPU（999 Hz 0.80%，9999 Hz 飙至 8%）",
+        "On-CPU 热点、低 IPC、L3 Cache Miss 与分支预测失败",
+        "严禁长时间开 9999 Hz 采样拖垮低延迟业务"
+      ]
+    },
+    {
+      "name": "perf c2c",
+      "subtitle": "跨核 HITM 追踪",
+      "badge": "1–3% 专项",
+      "tone": "blue",
+      "cells": [
+        "借助 Intel PEBS / ARM SPE 捕获跨核修改行命中",
+        "多核伪共享（False Sharing）精准定位到结构体字节偏移",
+        "容器环境需宿主机开放硬件 PMU 事件透传"
+      ]
+    },
+    {
+      "name": "eBPF / bpftrace",
+      "subtitle": "内核 JIT 零重启观测",
+      "badge": "<1% 动态",
+      "tone": "green",
+      "cells": [
+        "挂载 sched_switch/kprobe/uprobe 在内核 BPF Map 聚合",
+        "Off-CPU 锁等待、futex 护航、系统调用与网络尾延迟",
+        "禁对每秒百万次小函数（如 malloc）挂 uprobe"
+      ]
+    },
+    {
+      "name": "Minidump vs Core",
+      "subtitle": "崩溃离线现场",
+      "badge": "2,731x 差距",
+      "tone": "rose",
+      "cells": [
+        "32 GiB 全量 Core 写盘停顿 ~16 s；Minidump 仅 ~12 MiB",
+        "彻底还原崩溃瞬间寄存器、全线程内联栈与堆对象现场",
+        "主力集群用 Minidump 防磁盘雪崩，留金丝雀抓 Full Core"
+      ]
+    }
+  ],
+  "note": "来源：calc/22.py（8 us/sample；32 GiB @ 2 GiB/s NVMe = 16 s vs 12 MiB Minidump）"
+}

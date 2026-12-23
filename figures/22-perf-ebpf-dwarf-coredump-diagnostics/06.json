@@ -1,0 +1,51 @@
+{
+  "type": "log_tape",
+  "title": "eBPF uprobe / USDT 与 7×24 持续画像（Continuous Profiling）安全边界",
+  "subtitle": "在内核态 BPF Map 聚合延迟直方图，严防高频 uprobe 陷阱（int3 陷入每次 ~1–3 us）",
+  "badge": "eBPF 安全边界",
+  "panels": [
+    {
+      "label": "(a) 区分「低频业务入口动态探针」与「高频核心函数硬件采样」的生产红线",
+      "replicas": [
+        {
+          "label": "eBPF 观测管道",
+          "role": "内核态汇总零拷贝",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "低频 uprobe",
+              "state": "ok",
+              "note": "<1万/秒 RPC 入口安全"
+            },
+            {
+              "idx": 2,
+              "term": 1,
+              "cmd": "BPF 直方图",
+              "state": "ok",
+              "note": "hist(ns) 零逐条上报"
+            },
+            {
+              "idx": 3,
+              "term": 2,
+              "cmd": "高频 uprobe",
+              "state": "conflict",
+              "note": "百万/秒挂探针即雪崩"
+            },
+            {
+              "idx": 4,
+              "term": 2,
+              "cmd": "99Hz 持续画像",
+              "state": "ok",
+              "note": "Parca/Pyroscope 常驻"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：bpftrace / Parca / Pyroscope 生产最佳实践；高频函数永远用 99 Hz 采样替代 uprobe"
+}

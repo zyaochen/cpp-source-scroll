@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ 生产安全加固二十年演进：从栈金丝雀到 Hardening、CFI、PAC 与 C++26 Contracts",
+  "subtitle": "把「性能与安全二选一」的历史悖论改写为「<2% 税全天候纵深免疫」",
+  "badge": "演进路线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "2003–2013",
+      "title": "OS 基础缓解时代",
+      "problem": "简单栈溢出与代码注入即可直接拿到远程 Shell",
+      "breakthrough": "ASLR、DEP/NX、Stack Canary 与 Full RELRO 抬高基础利用门槛",
+      "new_pain": "攻击者转向堆 UAF、虚表劫持与 ROP 链绕过基础缓解",
+      "tone": "slate"
+    },
+    {
+      "era": "2014–2019",
+      "title": "Clang CFI 与栈零初始化",
+      "problem": "虚表劫持与未初始化栈变量成为浏览器/内核头号高危 CVE",
+      "breakthrough": "ThinLTO 虚表位图与 -ftrivial-auto-var-init=zero 以 ~1% 税堵死漏洞类",
+      "new_pain": "STL 容器越界仍默认无检查，跨库 CFI 配置门槛高",
+      "tone": "blue"
+    },
+    {
+      "era": "2020–2024",
+      "title": "libc++ Hardening 与 ARM PAC/BTI",
+      "problem": "需要近零税、开箱即用的标准库边界安全与硬件防 ROP",
+      "breakthrough": "libc++ Hardening Fast (~0.3%) 与 ARM64 PAC/BTI 成为大厂全量默认基线",
+      "new_pain": "裸指针算术与自定义函数不变量仍缺语言级统一表达",
+      "tone": "green"
+    },
+    {
+      "era": "2025–2026",
+      "title": "C++26 Contracts 与四层纵深合围",
+      "problem": "如何把内存安全契约固化进语言标准并兼容万亿行存量代码",
+      "breakthrough": "P2900 Contracts + P2795 Erroneous Behavior + Safe Buffers + MTE 协同落地",
+      "new_pain": "内存安全需工具链、标准库、硬件与生产排障持续闭环（见 CPP-22）",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：LLVM Hardening / CFI 文档；ISO C++26 P2900R14 & P2795R5 演进"
+}

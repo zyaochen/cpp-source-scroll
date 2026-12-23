@@ -1,0 +1,51 @@
+{
+  "type": "log_tape",
+  "title": "DWARF5 + Split-DWARF (-gsplit-dwarf) + Zstd：将 1.92 GiB 二进制瘦身 13.9 倍",
+  "subtitle": "llvm/lib/DebugInfo/DWARF/DWARFContext.cpp 与 llvm-symbolizer.cpp（calc/22.py）",
+  "badge": "符号治理流水线",
+  "panels": [
+    {
+      "label": "(a) 120 MiB 代码段大型 C++ 服务从臃肿 DWARF4 单体到轻量化生产镜像 + Build-ID 符号库",
+      "replicas": [
+        {
+          "label": "编译与符号治理链",
+          "role": "1920 MiB → 138 MiB",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "DWARF4 单体",
+              "state": "conflict",
+              "note": "1920 MiB 拖慢链接"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "DWARF5+zstd",
+              "state": "ok",
+              "note": "调试段缩4.29x→420M"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "Split .dwp",
+              "state": "ok",
+              "note": "剥离归档，链接快2x"
+            },
+            {
+              "idx": 4,
+              "term": 4,
+              "cmd": "镜像 138M",
+              "state": "ok",
+              "note": "瘦身13.9x+Build-ID"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/22.py；构建必加 -Wl,--build-id=sha1 并归档分离符号供 debuginfod / llvm-symbolizer 还原"
+}

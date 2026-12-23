@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "2026 年 LLVM 调试信息、符号化与静态诊断工具真实上游记录复盘",
+  "subtitle": "来源：llvm/llvm-project #177556、#235965 与 #251462",
+  "badge": "真实上游复盘",
+  "width": 1180,
+  "name_col_width": 195,
+  "name_col_title": "上游 Issue / PR",
+  "columns": [
+    "工具链故障现象",
+    "底层成因",
+    "运维与 CI 护栏"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #177556",
+      "subtitle": "2026-01 符号化崩溃",
+      "badge": "pruneCache 崩",
+      "tone": "rose",
+      "cells": [
+        "llvm-symbolizer 在高并发清理缓存 pruneCache 时崩溃",
+        "大容量多二进制符号缓存淘汰触发悬垂引用",
+        "符号化微服务设单进程 RSS 上限与自动隔离重启"
+      ]
+    },
+    {
+      "name": "LLVM #235965",
+      "subtitle": "2026-10 链接器崩溃",
+      "badge": "SHT_NOBITS 崩",
+      "tone": "amber",
+      "cells": [
+        "ld.lld 遇到异常 SHT_NOBITS .debug_info 段触发崩溃",
+        "被错误剥离或损坏的第三方 .o 调试段破坏解析假设",
+        "发版前 CI 跑 llvm-dwarfdump --verify 校验符号完好"
+      ]
+    },
+    {
+      "name": "LLVM #251462",
+      "subtitle": "2026-12 模块诊断崩",
+      "badge": "clang-tidy 崩",
+      "tone": "blue",
+      "cells": [
+        "clang-tidy 扫描菱形 C++20 模块再导出时触发断言崩",
+        "AST 跨模块导入合并路径存在未覆盖的再导出边界",
+        "静态诊断任务配单文件超时沙箱，紧跟 LLVM 点版本修复"
+      ]
+    }
+  ],
+  "note": "全部编号均可在 github.com/llvm/llvm-project 公开核验"
+}

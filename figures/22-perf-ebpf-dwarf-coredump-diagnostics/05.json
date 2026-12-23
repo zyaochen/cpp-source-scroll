@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "生产崩溃离线解剖闭环：12 MiB Minidump + Build-ID 符号库 + GDB/LLDB 还原",
+  "subtitle": "避免 32 GiB 全量 Coredump 16 秒刷盘停顿打爆容器磁盘与摘流雪崩",
+  "badge": "崩溃闭环解剖",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "proc",
+      "label": "崩溃 C++ 进程",
+      "role": "SIGSEGV / trap",
+      "tone": "rose",
+      "icon": "warning"
+    },
+    {
+      "id": "dump",
+      "label": "Crashpad / 内核",
+      "role": "12 MiB Minidump",
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "sym",
+      "label": "debuginfod 符号库",
+      "role": "Build-ID 索引",
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "gdb",
+      "label": "离线 GDB / LLDB",
+      "role": "内联栈+反汇编",
+      "tone": "slate",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "dump",
+      "t": 1.8,
+      "kind": "dot",
+      "label": "毫秒级抓取寄存器+全线程栈（比 32G Core 小 2,731 倍）",
+      "tone": "green"
+    },
+    {
+      "node": "gdb",
+      "t": 4.8,
+      "kind": "dot",
+      "label": "还原全部内联函数行号、局部变量与故障汇编指令",
+      "tone": "blue"
+    }
+  ],
+  "messages": [
+    {
+      "from": "proc",
+      "to": "dump",
+      "t1": 0.5,
+      "t2": 1.4,
+      "label": "进程崩溃触发异常处理器",
+      "mono": false,
+      "tone": "rose"
+    },
+    {
+      "from": "dump",
+      "to": "sym",
+      "t1": 2.2,
+      "t2": 3.2,
+      "label": "携带 ELF NT_GNU_BUILD_ID 异步上报",
+      "mono": true,
+      "tone": "blue"
+    },
+    {
+      "from": "sym",
+      "to": "gdb",
+      "t1": 3.5,
+      "t2": 4.5,
+      "label": "100% 版本精确匹配拉取 .debug/.dwp",
+      "mono": false,
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "sym",
+      "t": 3.3,
+      "text": "严禁直接 strip 丢弃符号却不归档！保留 Build-ID 映射表让每一条生产崩溃地址 3 秒变成带行号源码",
+      "side": "bottom",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：calc/22.py；Google Crashpad / elfutils debuginfod / LLVM llvm-symbolizer 闭环架构"
+}

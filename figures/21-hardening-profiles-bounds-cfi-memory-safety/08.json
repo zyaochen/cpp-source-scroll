@@ -1,0 +1,91 @@
+{
+  "type": "decision_tree",
+  "title": "C++ 生产安全加固渐进落地决策树（零回归四步曲）",
+  "subtitle": "从 <1% 开销的全局默认标配，逐步推进到高危边界服务的纵深防护",
+  "badge": "加固落地树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "第 1 步：是否尚未在全量生产二进制开启基础内存加固（开销 < 1%）？"
+    },
+    {
+      "id": "o1",
+      "kind": "recommend",
+      "label": "立刻开启 libc++ Hardening Fast / _GLIBCXX_ASSERTIONS + auto-var-init=zero",
+      "detail": "叠加 -fstack-protector-strong 与 Full RELRO/PIE，先灰度一周清掉隐性越界后全量",
+      "tone": "green"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "第 2 步：目标架构是否为 ARMv8.3+ 或支持 Intel CET 的现代服务器？"
+    },
+    {
+      "id": "o2",
+      "kind": "recommend",
+      "label": "补齐硬件防劫持：-mbranch-protection=standard（PAC+BTI）或 -fcf-protection=full",
+      "detail": "仅 ~0.5% CPU 税，硬件级斩断 ROP/JOP 跳板链",
+      "tone": "blue"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "第 3 步：该服务是否直接暴露公网或解析第三方不可信二进制协议？"
+    },
+    {
+      "id": "o3",
+      "kind": "recommend",
+      "label": "加 ThinLTO + -fvisibility=hidden 开 -fsanitize=cfi-vcall,cfi-derived-cast + 沙箱",
+      "detail": "并在源码层逐步开启 -Wunsafe-buffer-usage 迁裸指针至 std::span",
+      "tone": "amber"
+    },
+    {
+      "id": "o4",
+      "kind": "recommend",
+      "label": "第 4 步：接入 C++26 Contracts（observe→quick_enforce）与 1% 线上 GWP-ASan",
+      "detail": "形成编译期契约 + 运行期低税加固 + 线上抽样的全生命周期闭环",
+      "tone": "slate"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o1",
+      "label": "是（先补地基）",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "已开启",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o2",
+      "label": "是（开启硬件护盾）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "已配置",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "o3",
+      "label": "是（公网高危边界）",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "o4",
+      "label": "否（隔离离线常规服务）",
+      "tone": "slate"
+    }
+  ],
+  "note": "来源：calc/21.py；Chrome / Android / LLVM Hardening 渐进落地实践"
+}

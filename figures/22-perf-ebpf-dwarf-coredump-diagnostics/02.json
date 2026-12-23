@@ -1,0 +1,86 @@
+{
+  "type": "spacetime",
+  "title": "On-CPU vs Off-CPU 火焰图双视角诊断时序：看清时间烧在算力还是等锁",
+  "subtitle": "单看 On-CPU 永远找不到 futex 休眠与慢盘阻塞，双火焰图合围才见全貌",
+  "badge": "双火焰图视角",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "thr",
+      "label": "业务工作线程",
+      "role": "算力 + 阻塞交替",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "pmu",
+      "label": "perf PMU (On-CPU)",
+      "role": "99 Hz 硬件中断",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "ebpf",
+      "label": "eBPF (Off-CPU)",
+      "role": "sched_switch 钩子",
+      "tone": "amber",
+      "icon": "crown"
+    }
+  ],
+  "events": [
+    {
+      "node": "pmu",
+      "t": 1.6,
+      "kind": "dot",
+      "label": "仅在 Running 态采样 On-CPU 热点栈",
+      "tone": "blue"
+    },
+    {
+      "node": "ebpf",
+      "t": 4.8,
+      "kind": "dot",
+      "label": "唤醒切回记 t2，累计 (t2 - t1) 绘 Off-CPU 火焰图",
+      "tone": "amber"
+    }
+  ],
+  "messages": [
+    {
+      "from": "thr",
+      "to": "pmu",
+      "t1": 0.6,
+      "t2": 1.4,
+      "label": "执行解析/哈希（30 us）→ PMU 命中",
+      "mono": false,
+      "tone": "blue"
+    },
+    {
+      "from": "thr",
+      "to": "ebpf",
+      "t1": 2.2,
+      "t2": 3.2,
+      "label": "调 futex_wait 休眠 → PMU 盲区，eBPF 记切出 t1",
+      "mono": true,
+      "tone": "rose"
+    },
+    {
+      "from": "ebpf",
+      "to": "thr",
+      "t1": 3.8,
+      "t2": 4.6,
+      "label": "锁释放唤醒切回 → 暴露隐藏的 2 ms 尾延迟元凶",
+      "mono": false,
+      "tone": "amber"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "ebpf",
+      "t": 3.5,
+      "text": "线上 P99 飙高但 CPU 利用率只有 20%？立刻拉 eBPF offcputime 火焰图，一眼锁定 futex 竞争或同步磁盘 I/O",
+      "side": "bottom",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：Brendan Gregg Systems Performance；Linux perf_events & BCC/bpftrace offcputime"
+}

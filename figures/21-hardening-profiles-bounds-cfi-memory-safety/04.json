@@ -1,0 +1,81 @@
+{
+  "type": "log_tape",
+  "title": "ARM64 PAC 指针签名 + BTI 着陆垫与单条边界检查机器码流水线",
+  "subtitle": "硬件级防 ROP/JOP（-mbranch-protection=standard）与 ~0.4 ns 越界快检",
+  "badge": "硬件防劫持",
+  "panels": [
+    {
+      "label": "(a) ARMv8.3-A PAC 签名返回地址与 ARMv8.5-A BTI 跳转着陆垫（~0.5% CPU 税）",
+      "replicas": [
+        {
+          "label": "PAC + BTI 流水线",
+          "role": "1–2 CPU 周期完成",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "入口 bti c",
+              "state": "ok",
+              "note": "合法跳转着陆垫"
+            },
+            {
+              "idx": 2,
+              "term": 1,
+              "cmd": "pacia x30",
+              "state": "ok",
+              "note": "秘钥+SP签16位MAC"
+            },
+            {
+              "idx": 3,
+              "term": 2,
+              "cmd": "栈溢出改LR",
+              "state": "conflict",
+              "note": "攻击者伪造返回"
+            },
+            {
+              "idx": 4,
+              "term": 2,
+              "cmd": "autia→Fault",
+              "state": "conflict",
+              "note": "验签失败立即崩溃"
+            }
+          ]
+        },
+        {
+          "label": "Hardening vec[i]",
+          "role": "LLVM 消除 + ~0.4 ns",
+          "icon": "server",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "SCEV 证明",
+              "state": "ok",
+              "note": "确定循环直接删检"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "cmp + jae",
+              "state": "ok",
+              "note": "预测不跳仅 0.4 ns"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "冷区 ud2",
+              "state": "conflict",
+              "note": "0 污染热指令缓存"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/21.py；ARMv8.3/v8.5 Pointer Authentication & BTI（x86 对应 Intel CET -fcf-protection=full）"
+}

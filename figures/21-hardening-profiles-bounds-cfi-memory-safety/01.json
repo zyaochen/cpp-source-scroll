@@ -1,0 +1,72 @@
+{
+  "type": "matrix_diff",
+  "title": "生产安全加固五件套开销与收益全景（calc/21.py 实算）",
+  "subtitle": "综合不到 2% CPU 税即可拦截绝大多数越界、未初始化栈读与 ROP/JOP 控制流劫持",
+  "badge": "生产加固矩阵",
+  "width": 1180,
+  "name_col_width": 210,
+  "name_col_title": "安全加固层",
+  "columns": [
+    "CPU / 体积税",
+    "底层截杀机制",
+    "生产落地建议"
+  ],
+  "rows": [
+    {
+      "name": "libc++ Hardening Fast",
+      "subtitle": "标准库 O(1) 校验",
+      "badge": "+0.3% CPU",
+      "tone": "green",
+      "cells": [
+        "+0.3% CPU / +1.2% Bin",
+        "vector/span/optional 越界与空解引用即 trap",
+        "所有 C++ 生产服务默认 100% 开启"
+      ]
+    },
+    {
+      "name": "auto-var-init=zero",
+      "subtitle": "栈变量零初始化",
+      "badge": "+0.4% CPU",
+      "tone": "green",
+      "cells": [
+        "+0.4% CPU / +0.8% Bin",
+        "函数入口对未初始化局部变量清零，封杀栈信息泄露",
+        "与 C++26 Erroneous Behavior 无缝衔接"
+      ]
+    },
+    {
+      "name": "Clang CFI (vcall)",
+      "subtitle": "ThinLTO 虚表位图",
+      "badge": "+0.8% CPU",
+      "tone": "blue",
+      "cells": [
+        "+0.8% CPU / +3.5% Bin",
+        "每次虚调用前查紧凑 bitset（~0.8 ns），阻断虚表伪造",
+        "公网入口与高危解析器强烈推荐"
+      ]
+    },
+    {
+      "name": "ARM64 PAC + BTI",
+      "subtitle": "硬件指针签名+着陆垫",
+      "badge": "+0.5% CPU",
+      "tone": "blue",
+      "cells": [
+        "+0.5% CPU / +1.5% Bin",
+        "pacia/autia 硬件验签返回地址，bti 限制间接跳转目标",
+        "ARMv8.3+ 集群标配（x86 对应 Intel CET）"
+      ]
+    },
+    {
+      "name": "全栈纵深叠加",
+      "subtitle": "四层合体基线",
+      "badge": "~+2.0% CPU",
+      "tone": "amber",
+      "cells": [
+        "~+2.0% CPU / ~+6.5% Bin",
+        "空间越界 + 栈清零 + 控制流完整 + 硬件签名四重防线",
+        "配合 1% GWP-ASan 构成 2026 生产安全标配"
+      ]
+    }
+  ],
+  "note": "来源：calc/21.py；Google Chrome / Android / Apple libc++ 公开生产加固实测区间"
+}

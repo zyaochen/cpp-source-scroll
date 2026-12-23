@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "2026 年 LLVM CFI 与 libc++ Hardening 真实上游记录复盘",
+  "subtitle": "来源：llvm/llvm-project #249039、#251639、#245834 与 #86430",
+  "badge": "真实上游复盘",
+  "width": 1180,
+  "name_col_width": 195,
+  "name_col_title": "上游 Issue / PR",
+  "columns": [
+    "缺陷或加固现象",
+    "底层根因与影响",
+    "工程避坑与防线"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #249039",
+      "subtitle": "2026-12 ThinLTO+CFI",
+      "badge": "cfi-icall 崩溃",
+      "tone": "rose",
+      "cells": [
+        "ThinLTO 组合 -fsanitize=cfi-icall 触发意外崩溃",
+        "弱符号或跨 TU 函数指针类型哈希在导入后不匹配",
+        "生产优先开 cfi-vcall/derived-cast，cfi-icall 必过全量回归"
+      ]
+    },
+    {
+      "name": "LLVM #251639",
+      "subtitle": "2026-12 P3697R1",
+      "badge": "shared_ptr 加固",
+      "tone": "green",
+      "cells": [
+        "libc++ 落地 P3697R1 加固 shared_ptr::operator[]",
+        "补齐智能指针数组下标的 O(1) 越界前置检查",
+        "升级 LLVM 23.1.8+ 即可自动覆盖智能指针数组边界"
+      ]
+    },
+    {
+      "name": "LLVM #245834",
+      "subtitle": "2026-11 Ranges 加固",
+      "badge": "view_interface",
+      "tone": "green",
+      "cells": [
+        "libc++ 加固 ranges::view_interface::operator[]",
+        "防止通过 Ranges 视图下标绕过 Hardening 检查",
+        "确保视图切片与原生容器享有同等越界防线"
+      ]
+    },
+    {
+      "name": "LLVM #86430",
+      "subtitle": "-fno-exceptions+CFI",
+      "badge": "标志组合陷阱",
+      "tone": "amber",
+      "cells": [
+        "-fno-exceptions 与 cfi-icall 跨库组合触发异常检查",
+        "异常表与跨 DSO 间接调用类型元数据存在边界耦合",
+        "统一全仓可见性与异常编译标志后再启用 cross-dso"
+      ]
+    }
+  ],
+  "note": "全部编号均可在 github.com/llvm/llvm-project 公开检索验证"
+}

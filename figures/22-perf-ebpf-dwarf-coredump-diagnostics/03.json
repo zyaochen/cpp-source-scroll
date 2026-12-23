@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "三种线上栈回溯机制对决：Frame Pointer、DWARF vs Intel/ARM LBR（calc/22.py）",
+  "subtitle": "perf --call-graph dwarf 每次采样拷贝 8 KiB 原始栈，比 Frame Pointer（256 B）大 32 倍",
+  "badge": "栈回溯对决",
+  "width": 1180,
+  "name_col_width": 220,
+  "name_col_title": "栈回溯机制",
+  "columns": [
+    "每样本数据量与开销",
+    "深度与准确性边界",
+    "2026 生产建议"
+  ],
+  "rows": [
+    {
+      "name": "-fno-omit-frame-pointer",
+      "subtitle": "帧指针链表回溯",
+      "badge": "256 B (32x省)",
+      "tone": "green",
+      "cells": [
+        "每样本 ~256 B 地址；CPU 税仅 ~0.8%",
+        "O(depth) 极速、无深度上限、与 eBPF 100% 兼容",
+        "2026 全量生产构建默认标配（Fedora/Ubuntu 同款）"
+      ]
+    },
+    {
+      "name": "perf --call-graph dwarf",
+      "subtitle": "原始栈离线展开",
+      "badge": "8,192 B 极重",
+      "tone": "amber",
+      "cells": [
+        "每样本拷 8 KiB 栈页（32x 环形缓冲压力）",
+        "无需重编支持老二进制，但高并发易丢样且解析慢",
+        "仅作无法重编第三方闭源库时的临时兜底"
+      ]
+    },
+    {
+      "name": "perf --call-graph lbr",
+      "subtitle": "CPU 硬件分支记录",
+      "badge": "近 0% 硬件",
+      "tone": "blue",
+      "cells": [
+        "直接读 CPU LBR 寄存器组，几乎零额外开销",
+        "受限于硬件槽位数（通常 16–32 层调用深度）",
+        "AutoFDO / SamplePGO 与 BOLT 黄金采样源"
+      ]
+    },
+    {
+      "name": "ORC / 用户态 .sframe",
+      "subtitle": "紧凑展开表新标准",
+      "badge": "演进新秀",
+      "tone": "slate",
+      "cells": [
+        "比 DWARF .eh_frame 小数倍且无需复杂状态机",
+        "Linux 内核已全面标配 ORC，用户态 .sframe 演进中",
+        "工具链成熟后有望进一步压低 0.8% FP 寄存器税"
+      ]
+    }
+  ],
+  "note": "来源：calc/22.py；Fedora 38 / Ubuntu 24.04 Frame Pointer 基准评估与 Linux perf 文档"
+}

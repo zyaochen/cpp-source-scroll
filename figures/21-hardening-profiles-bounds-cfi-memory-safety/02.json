@@ -1,0 +1,72 @@
+{
+  "type": "matrix_diff",
+  "title": "libc++ Hardening 四档模式 vs libstdc++ _GLIBCXX_ASSERTIONS",
+  "subtitle": "源码锚点：libcxx/include/__configuration/hardening.h:20-25 与 libstdc++ c++config:642",
+  "badge": "标准库加固",
+  "width": 1220,
+  "name_col_width": 265,
+  "name_col_title": "加固模式 / 宏",
+  "columns": [
+    "检查范围与复杂度",
+    "典型代价与动作",
+    "推荐部署阶段"
+  ],
+  "rows": [
+    {
+      "name": "HARDENING_MODE_NONE",
+      "subtitle": "无检查默认旧态",
+      "badge": "0% 极危险",
+      "tone": "slate",
+      "cells": [
+        "零前置条件校验，越界静默踩踏相邻内存",
+        "0% 开销；触发未定义行为无预警",
+        "仅极限隔离离线可信纯计算核"
+      ]
+    },
+    {
+      "name": "HARDENING_MODE_FAST",
+      "subtitle": "O(1) 生产默认档",
+      "badge": "~0.3% 强推",
+      "tone": "green",
+      "cells": [
+        "vector/span/string_view/optional/shared_ptr 越界与空检查",
+        "~0.3% CPU；__builtin_trap() 立刻停机防利用",
+        "100% 生产集群默认开启"
+      ]
+    },
+    {
+      "name": "HARDENING_MODE_EXTENSIVE",
+      "subtitle": "扩展安全档",
+      "badge": "~1.0% 高敏",
+      "tone": "blue",
+      "cells": [
+        "包含 Fast + 迭代器区间合法性、对齐与有序性检查",
+        "~1.0% CPU；可配 observe 模式先灰度观测",
+        "面向外部流量的核心网关与金丝雀"
+      ]
+    },
+    {
+      "name": "HARDENING_MODE_DEBUG",
+      "subtitle": "深度调试档",
+      "badge": "5–20% 测试",
+      "tone": "amber",
+      "cells": [
+        "含非 O(1) 迭代器失效追踪与全容器不变量验证",
+        "5–20% CPU；打印详细诊断并中止",
+        "仅本地开发与夜间 CI 回归"
+      ]
+    },
+    {
+      "name": "_GLIBCXX_ASSERTIONS",
+      "subtitle": "GCC libstdc++ 加固",
+      "badge": "<1% 标配",
+      "tone": "green",
+      "cells": [
+        "容器 operator[]、span、optional、front/back 越界检查",
+        "<1% CPU；调用 __glibcxx_assert_fail 中止",
+        "GCC 工具链生产发布必开宏"
+      ]
+    }
+  ],
+  "note": "来源：LLVM 23.1.8 libcxx/include/__assert:40-81；GCC 16.2.0 libstdc++-v3/include/bits/c++config:642"
+}

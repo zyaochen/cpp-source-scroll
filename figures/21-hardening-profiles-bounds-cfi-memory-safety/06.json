@@ -1,0 +1,51 @@
+{
+  "type": "log_tape",
+  "title": "C++26 Contracts（P2900R14）四种求值语义与灰度上线状态流转",
+  "subtitle": "从编译期静态契约声明，经线上 observe 零停机灰度告警，平滑收口至 quick_enforce 熔断",
+  "badge": "Contracts 语义",
+  "panels": [
+    {
+      "label": "(a) 同一份 pre(idx < size()) 源码在不同环境按语义无缝切换（无需改业务代码）",
+      "replicas": [
+        {
+          "label": "Contracts 四级语义",
+          "role": "编译/链接策略切换",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "ignore",
+              "state": "ok",
+              "note": "零开销完全忽略"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "observe",
+              "state": "ok",
+              "note": "金丝雀记日志不崩"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "enforce",
+              "state": "ok",
+              "note": "调违约处理后中止"
+            },
+            {
+              "idx": 4,
+              "term": 4,
+              "cmd": "quick_enforce",
+              "state": "conflict",
+              "note": "生产直落 ud2 停机"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：ISO C++26 P2900R14 Contracts；先 observe 灰度一周清光隐性违约再切 quick_enforce"
+}

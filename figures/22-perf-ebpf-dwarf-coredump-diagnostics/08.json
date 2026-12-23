@@ -1,0 +1,91 @@
+{
+  "type": "decision_tree",
+  "title": "生产 C++ 故障五分钟定界决策树（CPU / 延迟 / 内存 / 崩溃）",
+  "subtitle": "按现象直达对应底层诊断武器，彻底告别拍脑袋猜根因",
+  "badge": "五分钟定界树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "线上告警：首要异常症状是否为进程崩溃（SIGSEGV / SIGABRT / Hardening Trap）？"
+    },
+    {
+      "id": "o_crash",
+      "kind": "recommend",
+      "label": "拉 Minidump/Coredump + debuginfod 按 Build-ID 还原内联栈与汇编指令",
+      "detail": "提取最小输入在本地挂 ASan + UBSan 复现根杀",
+      "tone": "rose"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "是否为 CPU 利用率飙满或单核吞吐断崖下降？"
+    },
+    {
+      "id": "o_cpu",
+      "kind": "recommend",
+      "label": "先 perf stat 看 IPC/MPKI → perf record -F 99 -g 绘 On-CPU 火焰图",
+      "detail": "若多核扩展停滞且 L3 Miss 飙高，立刻跑 perf c2c 查伪共享",
+      "tone": "green"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "是否为 P99 尾延迟暴涨但 CPU 利用率偏低（< 40%）？"
+    },
+    {
+      "id": "o_off",
+      "kind": "recommend",
+      "label": "立刻上 eBPF offcputime + perf lock contention 绘 Off-CPU 阻塞火焰图",
+      "detail": "一眼揪出 futex 锁竞争、锁护航、epoll 阻塞或慢盘写日志",
+      "tone": "blue"
+    },
+    {
+      "id": "o_mem",
+      "kind": "recommend",
+      "label": "RSS 持续上涨/OOM：拉 jemalloc prof / tcmalloc heap profile 做 10 分钟差分火焰图",
+      "detail": "同时核查 2 MiB HugePage 碎片与 decay 释放水位",
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_crash",
+      "label": "是（进程崩溃）",
+      "tone": "rose"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（服务存活）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_cpu",
+      "label": "是（CPU 瓶颈）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "否",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "o_off",
+      "label": "是（低 CPU 高延迟）",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "o_mem",
+      "label": "否（内存/RSS 异常）",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：calc/22.py；全链路前提：生产带 -fno-omit-frame-pointer + Build-ID + 归档 DWARF5 符号"
+}

@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ 生产排障二十年演进：从盲猜日志、全量 Core 到 eBPF、LBR 与持续画像",
+  "subtitle": "现代可观测性已从「事后抢救」进化为「7×24 小时亚百分点级全链路透明」",
+  "badge": "全卷收官演进",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "2000–2009",
+      "title": "离线 GDB 与盲加日志",
+      "problem": "生产二进制无符号、加日志重发版周期长且 gdb 挂载停服",
+      "breakthrough": "Coredump 离线分析与独立调试包初步确立崩溃事后复盘能力",
+      "new_pain": "数十 GB 进程转储 Core 拖垮磁盘，性能热点仍靠猜",
+      "tone": "slate"
+    },
+    {
+      "era": "2010–2016",
+      "title": "Linux perf 与火焰图革命",
+      "problem": "需要在线、极低开销看清生产 C++ CPU 时间究竟烧在哪行代码",
+      "breakthrough": "perf_events + Brendan Gregg 火焰图让 99 Hz 在线剖析成为标配",
+      "new_pain": "On-CPU 火焰图对 futex 等锁休眠与 I/O 阻塞完全失明",
+      "tone": "blue"
+    },
+    {
+      "era": "2017–2022",
+      "title": "eBPF Off-CPU 与 Split-DWARF",
+      "problem": "高尾延迟低 CPU 故障难定位，且数 GB DWARF 调试段拖垮链接",
+      "breakthrough": "eBPF/bpftrace 补齐 Off-CPU 盲区，DWARF5 + Build-ID + Minidump 标准化",
+      "new_pain": "缺少帧指针导致全集群常态采样成本高、易断栈",
+      "tone": "green"
+    },
+    {
+      "era": "2023–2026",
+      "title": "全量 FP + 持续画像与 AutoFDO 闭环",
+      "problem": "如何让生产可观测性直接反哺编译器优化并秒级响应故障",
+      "breakthrough": "全量默认 FP + 7×24 Continuous Profiling + LBR 驱动 PGO/BOLT + debuginfod",
+      "new_pain": "全卷 22 篇贯通收官：懂底层源码、握工具链、守安全与可观测底线",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：Linux perf / eBPF / DWARF5 / Continuous Profiling 二十年工程演进"
+}
