@@ -1,0 +1,85 @@
+{
+  "type": "log_tape",
+  "title": "std::deque 分块大小暗藏 8 倍 ABI 鸿沟：libc++ 4096 B 块 vs libstdc++ 512 B 块",
+  "subtitle": "两级间接寻址（中控指针数组 map + 固定数据块）：libstdc++ 因历史 ABI 锁死 512 B 永不敢改",
+  "badge": "分块结构对比",
+  "panels": [
+    {
+      "label": "(a) libc++ deque（4,096 B / 块，存 100 万 × 64 B 事件仅 15,625 块）",
+      "replicas": [
+        {
+          "label": "libc++ map",
+          "role": "64 elem/块",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "blk0 (4KiB)",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 1,
+              "cmd": "blk1 (4KiB)",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 2,
+              "cmd": "blk2 (4KiB)",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 3,
+              "cmd": "15,625 块",
+              "state": "pending"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) libstdc++ deque（_GLIBCXX_DEQUE_BUF_SIZE=512 B，同量事件暴增至 125,000 块）",
+      "replicas": [
+        {
+          "label": "libstdc++ map",
+          "role": "8 elem/块 (8x)",
+          "icon": "server",
+          "tone": "rose",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "blk0 (512B)",
+              "state": "conflict"
+            },
+            {
+              "idx": 2,
+              "term": 1,
+              "cmd": "blk1 (512B)",
+              "state": "conflict"
+            },
+            {
+              "idx": 3,
+              "term": 2,
+              "cmd": "blk2 (512B)",
+              "state": "conflict"
+            },
+            {
+              "idx": 4,
+              "term": 3,
+              "cmd": "125,000 块",
+              "state": "conflict"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "libstdc++ stl_deque.h:90 注释明言修改 512 会破坏二进制兼容；sizeof(T)>=512 时退化为每块仅 1 个元素！"
+}

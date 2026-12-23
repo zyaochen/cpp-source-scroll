@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ 标准容器三十年演进：从指针追逐节点到 SSO 与缓存友好连续容器",
+  "subtitle": "随着 CPU 算力与 DRAM 延迟剪刀差拉大，标准库全面向缓存行局部性倾斜",
+  "badge": "演进主线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "C++98 / 03",
+      "title": "STL 经典节点容器与 COW 字符串",
+      "problem": "内存受限时代倾向小对象头与写时复制共享，未充分考虑多核缓存一致性",
+      "breakthrough": "确立 vector/deque/list/map 统一迭代器抽象与复杂度契约",
+      "new_pain": "COW 破坏多线程读安全，libstdc++ deque 512 B 块从此被 ABI 锁死",
+      "tone": "slate"
+    },
+    {
+      "era": "C++11 / 14",
+      "title": "禁用 COW、全面 SSO 与透明查找",
+      "problem": "多核处理器上写时复制原子计数争抢剧烈，临时 string 查找开销大",
+      "breakthrough": "C++11 强迫字符串转向 SSO；C++14 引入 is_transparent 消除查找临时串",
+      "new_pain": "GCC 5 触发漫长的 _GLIBCXX_USE_CXX11_ABI 双 ABI 迁移阵痛",
+      "tone": "blue"
+    },
+    {
+      "era": "C++17 / 20",
+      "title": "string_view、constexpr vector/string 与 erase_if",
+      "problem": "只读切片仍频繁拷贝字符串，编译期缺乏动态容器支持",
+      "breakthrough": "string_view 零拷贝切片；C++20 实现编译期 constexpr vector/string",
+      "new_pain": "string_view 悬空生命周期与 std::map 指针追逐延迟问题凸显",
+      "tone": "green"
+    },
+    {
+      "era": "C++23 / 26",
+      "title": "flat_map/flat_set、append_range 与 inplace_vector",
+      "problem": "红黑树 64 B/节点与随机跳指针彻底落后于现代 CPU L1/L2 预取器",
+      "breakthrough": "C++23 引入连续 SoA 容器 flat_map；C++26 推进栈上定容 inplace_vector",
+      "new_pain": "flat_map 批量构建约束（LWG4239 等）与迭代失效边界需严守",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：ISO C++11–26 演进；LLVM 23.1.8 libc++ & GCC 16.2.0 libstdc++"
+}

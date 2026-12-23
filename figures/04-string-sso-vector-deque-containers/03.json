@@ -1,0 +1,54 @@
+{
+  "type": "matrix_diff",
+  "title": "std::vector 扩容因子 2.0x 与 1.5x 的黄金比例博弈（phi = 1.618）",
+  "subtitle": "从 0 push_back 到 1,000,000 元素的分配次数、搬迁总量与历史空闲块复用能力（calc/04.py）",
+  "badge": "扩容算法对照",
+  "width": 1160,
+  "name_col_width": 200,
+  "name_col_title": "扩容因子",
+  "columns": [
+    "到达 100 万分配次数",
+    "累计元素搬迁次数",
+    "历史已释放块复用性",
+    "典型实现"
+  ],
+  "rows": [
+    {
+      "name": "2.0x 倍增",
+      "subtitle": "k = 2.0 > 1.618",
+      "badge": "搬迁最少",
+      "tone": "blue",
+      "cells": [
+        "21 次（终容量 1,048,576）",
+        "1,048,575 次（均摊 1.05 次/元素）",
+        "永不复用：1+2+...+2^(k-1) = 2^k - 1 < 2^k",
+        "libc++ vector::__recommend、libstdc++"
+      ]
+    },
+    {
+      "name": "1.5x 渐进",
+      "subtitle": "k = 1.5 < 1.618",
+      "badge": "可复用堆块",
+      "tone": "green",
+      "cells": [
+        "35 次（终容量 1,049,869）",
+        "2,099,753 次（均摊 2.10 次/元素）",
+        "多次扩容后前序合并空闲块大于新需求，降低高水位",
+        "MSVC STL、Folly fbvector"
+      ]
+    },
+    {
+      "name": "预先 reserve(N)",
+      "subtitle": "已知上界最优解",
+      "badge": "1 次分配",
+      "tone": "green",
+      "cells": [
+        "1 次（精确 N）",
+        "0 次（彻底消除扩容搬迁）",
+        "零外部碎片，迭代器永不因扩容失效",
+        "所有确定批量构造热路径"
+      ]
+    }
+  ],
+  "note": "来源：calc/04.py；libcxx/include/__vector/vector.h:863 __recommend()"
+}

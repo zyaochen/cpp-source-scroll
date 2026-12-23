@@ -1,0 +1,76 @@
+{
+  "type": "log_tape",
+  "title": "unique_ptr 借空基类压缩与裸指针同占 8 B，换函数指针删除器即翻倍为 16 B",
+  "subtitle": "libc++ 与 libstdc++ 通过 EBO / no_unique_address 消除默认 default_delete 的 1 B 占位",
+  "badge": "对象尺寸对比",
+  "panels": [
+    {
+      "label": "(a) 默认删除器 unique_ptr<T>（8 B）与函数指针删除器（16 B）",
+      "replicas": [
+        {
+          "label": "unique_ptr<T>",
+          "role": "8 B (零开销)",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 1,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "T* ptr (8B)",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "fn_ptr 删除器",
+          "role": "16 B (2x 膨胀)",
+          "icon": "server",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "T* ptr (8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "void(*del)",
+              "state": "conflict"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) shared_ptr<T> 句柄本体固定 16 B（指向分离或合并控制块）",
+      "replicas": [
+        {
+          "label": "shared_ptr<T>",
+          "role": "16 B 双指针",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "T* ptr (8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "ctrl* (8B)",
+              "state": "pending"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "用无状态函数对象 struct FileCloser { void operator()(FILE*); } 代替 fclose 函数指针可把 unique_ptr 压回 8 B"
+}

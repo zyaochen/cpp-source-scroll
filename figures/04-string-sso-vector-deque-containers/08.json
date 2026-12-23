@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "三大高频容器边界缺陷复盘：隐式截断、双倍比较与透明比较器失效",
+  "subtitle": "全部锚定 LLVM 23.x 真实上游 Issue（#246508、#214118、#148223）",
+  "badge": "真实缺陷对照",
+  "width": 1160,
+  "name_col_width": 200,
+  "name_col_title": "上游真实缺陷",
+  "columns": [
+    "触发条件",
+    "源码根因",
+    "修复与工程防线"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #246508 / #246961",
+      "subtitle": "basic_string::__grow_by (2026)",
+      "badge": "Sanitizer 告警",
+      "tone": "rose",
+      "cells": [
+        "开启 -fsanitize=implicit-conversion 扩容 string",
+        "大字符串扩容算术隐式整数转换触发 UBSan",
+        "已在 #246961 修复；生产 CI 建议覆盖 implicit-conversion"
+      ]
+    },
+    {
+      "name": "LLVM #214118",
+      "subtitle": "flat_map 去重双倍比较 (2026)",
+      "badge": "性能回退",
+      "tone": "amber",
+      "cells": [
+        "从非唯一序列构造 flat_map / flat_set",
+        "排序去重阶段对相邻键执行了两次重复比较",
+        "已优化为单次比较；构造已知有序数据时务必传 sorted_unique 标记"
+      ]
+    },
+    {
+      "name": "LLVM #148223 (LWG4239)",
+      "subtitle": "flat_map 透明比较器 (2025)",
+      "badge": "编译/拷贝陷阱",
+      "tone": "blue",
+      "cells": [
+        "flat_map<string, V, less<>> 用字符串字面量查找",
+        "std::less<> 约束叠加 const char[N] 导致透明查找退化",
+        "使用 string_view 字面量 \"key\"sv 或核对 LWG4239 修复版本"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#246508、#246961、#214118、#148223"
+}

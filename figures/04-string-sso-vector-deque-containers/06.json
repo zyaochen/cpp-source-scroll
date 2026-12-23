@@ -1,0 +1,124 @@
+{
+  "type": "log_tape",
+  "title": "C++23 std::flat_map 用双连续 vector 取代红黑树节点，内存直降 4.0 倍",
+  "subtitle": "100 万条 <uint64_t, uint64_t> 键值对比：消除指针追逐与 100 万次独立堆分配（calc/04.py）",
+  "badge": "容器内存剖面",
+  "panels": [
+    {
+      "label": "(a) std::map 红黑树单节点 64 B（含 4 指针 + 颜色 + 16 B malloc 头，总 61.0 MiB）",
+      "replicas": [
+        {
+          "label": "RB-Tree Node",
+          "role": "64 B × 100 万",
+          "icon": "server",
+          "tone": "rose",
+          "commit_idx": 5,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "hdr (16B)",
+              "state": "conflict"
+            },
+            {
+              "idx": 2,
+              "term": 16,
+              "cmd": "color+p",
+              "state": "conflict"
+            },
+            {
+              "idx": 3,
+              "term": 32,
+              "cmd": "left/right",
+              "state": "conflict"
+            },
+            {
+              "idx": 4,
+              "term": 48,
+              "cmd": "key (8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 5,
+              "term": 56,
+              "cmd": "val (8B)",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) C++23 std::flat_map 双连续 SoA 数组（16 B / 项，仅 2 次分配，总 15.3 MiB）",
+      "replicas": [
+        {
+          "label": "keys vector",
+          "role": "7.6 MiB 连续",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "k0 (8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "k1 (8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 16,
+              "cmd": "k2 (8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 24,
+              "cmd": "二分局部性极佳",
+              "state": "committed"
+            }
+          ]
+        },
+        {
+          "label": "values vector",
+          "role": "7.6 MiB 连续",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "v0 (8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "v1 (8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 16,
+              "cmd": "v2 (8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 24,
+              "cmd": "查键不脏值缓存",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：libcxx/__flat_map/flat_map.h:84-234；calc/04.py（61.0 MiB → 15.3 MiB，4.0x 压缩）"
+}

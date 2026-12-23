@@ -1,0 +1,100 @@
+{
+  "type": "log_tape",
+  "title": "std::string SSO 布局鸿沟：libc++ 24 B 塞 22 字符，libstdc++ 32 B 仅塞 15 字符",
+  "subtitle": "libc++ 靠 1 位标志位与联合成员挤干 24 B；libstdc++ 保留常驻 _M_p 指针换取 .data() 零分支",
+  "badge": "SSO 字节剖面",
+  "panels": [
+    {
+      "label": "(a) libc++ basic_string（sizeof=24 B，短串最多 22 字符 + NUL，长串 3 词）",
+      "replicas": [
+        {
+          "label": "libc++ Short",
+          "role": "24 B / 0 alloc",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "char[0..21]",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 22,
+              "cmd": "\\0 (NUL)",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 23,
+              "cmd": "len:7|tag:1",
+              "state": "pending"
+            }
+          ]
+        },
+        {
+          "label": "libc++ Long",
+          "role": "24 B + heap",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "char* data",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "size (8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 16,
+              "cmd": "cap:63|1",
+              "state": "pending"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) libstdc++ basic_string（sizeof=32 B，短串仅 15 字符 + NUL，含自引用指针）",
+      "replicas": [
+        {
+          "label": "libstdc++ SSO",
+          "role": "32 B / 自引用",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "_M_p=&buf",
+              "state": "conflict"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "_M_len(8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 16,
+              "cmd": "buf[16]",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "1,000 万条 20 字节短串：libc++ 仅 228.9 MiB（0 次 malloc），libstdc++ 飙至 610.4 MiB（2.67x + 1,000 万次 malloc）"
+}

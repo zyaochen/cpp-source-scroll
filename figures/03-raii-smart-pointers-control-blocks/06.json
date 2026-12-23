@@ -1,0 +1,67 @@
+{
+  "type": "decision_tree",
+  "title": "函数接口传参选型树：借用一律传裸引用或指针，切忌按值透传 shared_ptr",
+  "subtitle": "8 核并发按值拷贝 8,000 万次热点 shared_ptr 会产生 1.6 亿次缓存行争抢 RMW（~9.6 s CPU）",
+  "badge": "传参决策树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "被调函数是否需要接管或延长对象生命周期？"
+    },
+    {
+      "id": "o_borrow",
+      "kind": "recommend",
+      "label": "传 T& / const T& / T*（零原子开销）",
+      "detail": "表达纯借用语义，调用方不限定所有权来源，彻底消除 lock xadd 缓存行乒乓",
+      "tone": "green"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "所有权是独占移交还是多线程共享？"
+    },
+    {
+      "id": "o_uniq",
+      "kind": "recommend",
+      "label": "按值传 unique_ptr<T>（显式 std::move）",
+      "detail": "编译期强约束单一所有者，零控制块、零原子指令",
+      "tone": "blue"
+    },
+    {
+      "id": "o_shared",
+      "kind": "recommend",
+      "label": "按值传 shared_ptr<T>（有条件复制则传 const&）",
+      "detail": "确定要存储一份所有权时按值收下再 std::move，减少 1 次额外原子增减",
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_borrow",
+      "label": "否（最常见的 90% 场景）",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是（需要持有）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_uniq",
+      "label": "独占移交",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_shared",
+      "label": "多方共享",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：calc/03.py；C++ Core Guidelines R.30–R.37 智能指针传参准则"
+}

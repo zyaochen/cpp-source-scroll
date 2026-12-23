@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ RAII 与智能指针三十年演进：从 auto_ptr 惨案到 C++26 加固与原子专化",
+  "subtitle": "把所有权契约从人工注释一步步固化进编译器类型系统与硬门禁",
+  "badge": "演进主线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "C++98",
+      "title": "std::auto_ptr 的失败探索",
+      "problem": "缺乏移动语义，拷贝操作暗中转移所有权并置空源指针",
+      "breakthrough": "首次把 RAII 堆指针带进标准库",
+      "new_pain": "放进 std::vector 排序直接清空元素引发大规模线上崩溃，C++17 彻底删除",
+      "tone": "rose"
+    },
+    {
+      "era": "C++11 / 14",
+      "title": "unique_ptr / shared_ptr / make_unique",
+      "problem": "急需区隔独占与共享所有权且消除控制块二次分配",
+      "breakthrough": "依托右值引用实现零开销 unique_ptr 与双计数 shared_ptr/weak_ptr",
+      "new_pain": "共享指针误用泛滥、旧原子自由函数靠 32 桶全局锁扩展性差",
+      "tone": "blue"
+    },
+    {
+      "era": "C++17 / 20",
+      "title": "shared_ptr<T[]>、make_shared_for_overwrite 与 atomic 专化",
+      "problem": "大缓冲区初始化零填充浪费 CPU；并发替换全局配置指针缺标准方案",
+      "breakthrough": "引入缺省初始化数组构造与 P0718R2 std::atomic<shared_ptr>",
+      "new_pain": "部分边界如 shared_ptr(nullptr, deleter) 约束过严（LWG4110 / #247520）",
+      "tone": "green"
+    },
+    {
+      "era": "C++23 / 26",
+      "title": "out_ptr / inout_ptr、移除旧原子 API 与边界加固",
+      "problem": "对接 C 出参接口繁琐；数组解引用越界易酿安全漏洞",
+      "breakthrough": "C++23 out_ptr 无缝桥接 C API；C++26 P2869R4 删旧锁接口、P3697R1 加固 operator[]（#251639）",
+      "new_pain": "跨核高频共享读取仍需转向 RCU / hazard_pointer（C++26）彻底去计数争抢",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：LLVM 23.1.8 & GCC 16.2.0；llvm/llvm-project#194544、#247520、#251639"
+}

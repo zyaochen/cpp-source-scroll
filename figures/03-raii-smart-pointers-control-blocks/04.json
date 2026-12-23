@@ -1,0 +1,81 @@
+{
+  "type": "state_machine",
+  "title": "强计数归零仅触发对象析构，弱计数归零才释放控制块整块内存",
+  "subtitle": "所有强引用共同向弱计数贡献「+1 哨兵」，避免强/弱双路径并发释放控制块竞态",
+  "badge": "双计数状态机",
+  "row_height": 170,
+  "states": [
+    {
+      "id": "alive",
+      "label": "强弱共存态",
+      "sub": "strong >= 1, weak >= 1 (含哨兵 +1)",
+      "row": 0,
+      "col": 0,
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "expired",
+      "label": "对象已销毁态 (Expired)",
+      "sub": "strong == 0, ~T() 已执行, weak >= 1",
+      "row": 0,
+      "col": 1,
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "freed",
+      "label": "控制块已释放态",
+      "sub": "strong == 0 且 weak == 0, delete CB",
+      "row": 1,
+      "col": 1,
+      "tone": "rose",
+      "icon": "bolt"
+    },
+    {
+      "id": "locked",
+      "label": "weak::lock() 复活成功",
+      "sub": "CAS: strong!=0 → strong+1",
+      "row": 1,
+      "col": 0,
+      "tone": "blue",
+      "icon": "bolt"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "alive",
+      "to": "expired",
+      "label": "最后强引用释放 → _M_dispose() & weak--",
+      "tone": "amber",
+      "curve": -12
+    },
+    {
+      "from": "expired",
+      "to": "freed",
+      "label": "最后弱引用释放 → _M_destroy()",
+      "tone": "rose",
+      "curve": 0
+    },
+    {
+      "from": "alive",
+      "to": "locked",
+      "label": "weak::lock() CAS 成功",
+      "tone": "blue",
+      "curve": 12
+    },
+    {
+      "from": "locked",
+      "to": "alive",
+      "label": "返回新 shared_ptr",
+      "tone": "green",
+      "curve": -12
+    }
+  ],
+  "guards_title": "双计数核心不变量",
+  "guards": [
+    "weak_ptr::lock() 必须用 CAS 判 strong!=0 再递增，严禁直接 fetch_add 防止把已销毁对象死灰复燃",
+    "libc++ 在 strong 归零后才释放哨兵 weak，而 libstdc++ 通过 64 位原子合并读（0x100000001）在独占热路径跳过两次 RMW"
+  ],
+  "note": "来源：libcxx/src/memory.cpp:81-104；libstdc++/bits/shared_ptr_base.h:392-415"
+}

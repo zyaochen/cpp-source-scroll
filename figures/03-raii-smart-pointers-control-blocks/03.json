@@ -1,0 +1,54 @@
+{
+  "type": "matrix_diff",
+  "title": "shared_ptr(new T) 与 make_shared<T> 在分配次数与弱引用驻留上存在根本取舍",
+  "subtitle": "1,000 个 1 MiB 大对象强计数归零且各残留 1 个 weak_ptr 时的物理内存账单（calc/03.py）",
+  "badge": "路线对照",
+  "width": 1160,
+  "name_col_width": 200,
+  "name_col_title": "构造方式",
+  "columns": [
+    "堆分配次数与局部性",
+    "强计数归零时行为",
+    "残留 1 个 weak_ptr 时 RSS",
+    "典型适用边界"
+  ],
+  "rows": [
+    {
+      "name": "make_shared<T>",
+      "subtitle": "控制块 + T 单次合并分配",
+      "badge": "1 次 alloc",
+      "tone": "green",
+      "cells": [
+        "1 次堆分配，控制块与 T 同缓存行",
+        "调 ~T() 析构对象，整块内存暂不归还",
+        "1,000.0 MiB 整块钉死（32,768x 开销）",
+        "常规中小对象、无长命 weak_ptr 缓存"
+      ]
+    },
+    {
+      "name": "shared_ptr(new T)",
+      "subtitle": "控制块与 T 两次独立分配",
+      "badge": "2 次 alloc",
+      "tone": "amber",
+      "cells": [
+        "2 次独立堆分配，指针跳转多 1 跳",
+        "调 ~T() 并立刻 delete T 释放大缓冲区",
+        "仅留 31.2 KiB 控制块（大内存立即归还）",
+        "超大缓冲区 + 长生命周期 weak_ptr 观察者"
+      ]
+    },
+    {
+      "name": "allocate_shared<T>",
+      "subtitle": "自定义分配器合并分配",
+      "badge": "PMR / Arena",
+      "tone": "blue",
+      "cells": [
+        "1 次走定制分配器，零全局堆锁",
+        "析构后由池统一回收",
+        "取决于底层内存池策略",
+        "高频对象池与自定义内存域"
+      ]
+    }
+  ],
+  "note": "来源：calc/03.py；libcxx/__memory/shared_ptr.h:130 __shared_ptr_emplace"
+}

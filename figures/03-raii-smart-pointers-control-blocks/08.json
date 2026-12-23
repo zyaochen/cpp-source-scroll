@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "shared_ptr 线程安全边界与 C++26 废除旧原子自由函数（P2869R4）",
+  "subtitle": "控制块引用计数天然线程安全，但读写同一个 shared_ptr 实例本体构成 Data Race",
+  "badge": "并发安全对照",
+  "width": 1160,
+  "name_col_width": 200,
+  "name_col_title": "并发操作场景",
+  "columns": [
+    "是否线程安全",
+    "底层实现机制",
+    "性能与演进风险"
+  ],
+  "rows": [
+    {
+      "name": "不同线程拷贝不同副本",
+      "subtitle": "sp_a = sp_orig; sp_b = sp_orig;",
+      "badge": "安全",
+      "tone": "green",
+      "cells": [
+        "是（引用计数原子增减）",
+        "lock xadd / ldaddal 仅改控制块",
+        "热点对象跨核拷贝会引发 MESI 缓存行乒乓"
+      ]
+    },
+    {
+      "name": "多线程读写同一 shared_ptr",
+      "subtitle": "T1 读 sp，T2 执行 sp.reset()",
+      "badge": "Data Race",
+      "tone": "rose",
+      "cells": [
+        "否（UB，双字撕裂 / UAF）",
+        "16 B ptr + ctrl* 非原子读写",
+        "T1 读到旧 ctrl* 前已被 T2 释放"
+      ]
+    },
+    {
+      "name": "旧 std::atomic_load(&sp)",
+      "subtitle": "C++11 自由函数（C++26 已删）",
+      "badge": "32 桶全局锁",
+      "tone": "amber",
+      "cells": [
+        "安全但不可扩展",
+        "libc++ memory.cpp:105 哈希进 32 把全局 mutex",
+        "易发生伪锁竞争；C++26 P2869R4 彻底移除（#194544）"
+      ]
+    },
+    {
+      "name": "std::atomic<shared_ptr<T>>",
+      "subtitle": "C++20 P0718R2 专化模板",
+      "badge": "推荐方案",
+      "tone": "blue",
+      "cells": [
+        "安全且语义显式",
+        "自旋位锁 / split-count / RCU 演进",
+        "libc++ 仍跟踪完善（#99980），读多写少场景可配 RCU"
+      ]
+    }
+  ],
+  "note": "来源：libcxx/src/memory.cpp:105-145；llvm/llvm-project#99980 & #194544"
+}

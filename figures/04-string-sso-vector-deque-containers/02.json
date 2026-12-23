@@ -1,0 +1,54 @@
+{
+  "type": "matrix_diff",
+  "title": "三套主流标准库 std::string 实现的工程权衡：内存、分支与移动代价",
+  "subtitle": "libc++、libstdc++（C++11 ABI）与历史 COW 字符串（GCC 4.x 前）四维对照",
+  "badge": "标准库对照",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "std::string 方案",
+  "columns": [
+    "sizeof 与 SSO 上限",
+    "c_str() / data() 开销",
+    "移动构造与重定位特性",
+    "核心优缺点与 ABI 隐患"
+  ],
+  "rows": [
+    {
+      "name": "libc++ (LLVM 23)",
+      "subtitle": "位标志联合布局",
+      "badge": "24 B / 22 字符",
+      "tone": "green",
+      "cells": [
+        "24 B，最多 22 ASCII 字符",
+        "需检查 __is_long_（1 次位测试分支）",
+        "无自引用指针，可直接平凡重定位",
+        "短串密度最高，小端/大端需 __endian_factor 移位"
+      ]
+    },
+    {
+      "name": "libstdc++ (GCC 16)",
+      "subtitle": "C++11 SSO ABI",
+      "badge": "32 B / 15 字符",
+      "tone": "blue",
+      "cells": [
+        "32 B，最多 15 ASCII 字符",
+        "零分支直接返回 _M_dataplus._M_p",
+        "短串 _M_p 指向自身 _M_local_buf，不可 memcpy 搬移",
+        "读取零分支，但 16–22 字节热串多 2.67x 内存"
+      ]
+    },
+    {
+      "name": "历史 COW (GCC < 5)",
+      "subtitle": "写时复制（已废止）",
+      "badge": "违规 C++11",
+      "tone": "rose",
+      "cells": [
+        "8 B（指针直指堆控制块）",
+        "operator[] 非 const 即触发写时深拷贝",
+        "引用计数跨核争抢严重",
+        "违反 C++11 迭代器失效与并发读安全，催生 _GLIBCXX_USE_CXX11_ABI 断层"
+      ]
+    }
+  ],
+  "note": "来源：libcxx/include/string:795-886；libstdc++/bits/basic_string.h:214-247"
+}

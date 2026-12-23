@@ -1,0 +1,102 @@
+{
+  "type": "spacetime",
+  "title": "weak_ptr::lock() 用无锁 CAS 阻断并发析构中的 Use-After-Free 竞态",
+  "subtitle": "线程 A 释放最后一个强引用与线程 B 尝试 lock() 并发撞车时的同步时序",
+  "badge": "并发竞态时序",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "ta",
+      "label": "线程 A",
+      "role": "持有最后 shared_ptr",
+      "tone": "rose",
+      "icon": "server"
+    },
+    {
+      "id": "cb",
+      "label": "控制块",
+      "role": "use=1, weak=2",
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "tb",
+      "label": "线程 B",
+      "role": "持有 weak_ptr",
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "dtor",
+      "label": "~T() / delete",
+      "role": "对象析构路径",
+      "tone": "slate",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "cb",
+      "t": 2.4,
+      "kind": "dot",
+      "label": "use: 1 → 0 (ACQ_REL)",
+      "tone": "rose"
+    },
+    {
+      "node": "tb",
+      "t": 4.4,
+      "kind": "dot",
+      "label": "观察到 use==0，返回空",
+      "tone": "amber"
+    }
+  ],
+  "messages": [
+    {
+      "from": "tb",
+      "to": "cb",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "load expected = use (读到 1)",
+      "mono": true,
+      "tone": "amber"
+    },
+    {
+      "from": "ta",
+      "to": "cb",
+      "t1": 1.2,
+      "t2": 2.2,
+      "label": "fetch_sub(use, 1) == 1",
+      "mono": true,
+      "tone": "rose"
+    },
+    {
+      "from": "cb",
+      "to": "dtor",
+      "t1": 2.6,
+      "t2": 3.4,
+      "label": "触发 _M_dispose() 析构 *T",
+      "mono": true,
+      "tone": "slate"
+    },
+    {
+      "from": "tb",
+      "to": "cb",
+      "t1": 2.8,
+      "t2": 3.8,
+      "label": "CAS(&use, 1 → 2) 失败！刷新为 0",
+      "mono": true,
+      "tone": "blue"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "cb",
+      "t": 4.0,
+      "text": "因为线程 B 仍持有 weak_ptr（weak>=1），控制块本身在 CAS 期间绝不会被释放，彻底杜绝访问悬空控制块。",
+      "side": "bottom",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：libcxx/src/memory.cpp:96 lock()；libstdc++/bits/shared_ptr_base.h:350 _M_add_ref_lock_nothrow()"
+}

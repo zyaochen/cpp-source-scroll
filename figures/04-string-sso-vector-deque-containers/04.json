@@ -1,0 +1,81 @@
+{
+  "type": "state_machine",
+  "title": "std::vector 迭代器与引用失效状态机：扩容搬迁令全部指针瞬间悬空",
+  "subtitle": "size < capacity 尾插仅使 end() 失效；一旦触发重分配或中段插删，既有引用立刻变 UAF",
+  "badge": "失效状态机",
+  "row_height": 170,
+  "states": [
+    {
+      "id": "ok",
+      "label": "有效稳定态",
+      "sub": "begin..end 连续且 size < cap",
+      "row": 0,
+      "col": 0,
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "tail",
+      "label": "无扩容尾插",
+      "sub": "仅原 end() 失效，既有元素地址稳",
+      "row": 0,
+      "col": 1,
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "mid",
+      "label": "中段 insert/erase",
+      "sub": "操作点及之后迭代器全部失效",
+      "row": 1,
+      "col": 1,
+      "tone": "amber",
+      "icon": "server"
+    },
+    {
+      "id": "realloc",
+      "label": "扩容重分配 (Realloc)",
+      "sub": "旧堆块已 free，全部指针/引用成 UAF",
+      "row": 1,
+      "col": 0,
+      "tone": "rose",
+      "icon": "bolt"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "ok",
+      "to": "tail",
+      "label": "push_back 且 size < cap",
+      "tone": "blue",
+      "curve": -12
+    },
+    {
+      "from": "ok",
+      "to": "realloc",
+      "label": "push_back 且 size == cap（含 v.push_back(v[0])）",
+      "tone": "rose",
+      "curve": 0
+    },
+    {
+      "from": "ok",
+      "to": "mid",
+      "label": "insert / erase 中段搬移",
+      "tone": "amber",
+      "curve": 12
+    },
+    {
+      "from": "realloc",
+      "to": "ok",
+      "label": "新缓冲区就绪（旧引用严禁再解引用）",
+      "tone": "green",
+      "curve": 0
+    }
+  ],
+  "guards_title": "vector 高频隐蔽 UAF 陷阱",
+  "guards": [
+    "v.push_back(v[0]) 在扩容时必须先构造临时或用 __split_buffer 先搬后释，否则引用参数 v[0] 指向已释放旧堆",
+    "std::vector<bool> 按位压缩特化返回代理对象而非 bool&，不满足标准连续容器要求，须改用 vector<uint8_t>"
+  ],
+  "note": "来源：libcxx/__vector/vector.h:1048 _SplitBuffer；ISO C++ [vector.modifiers]"
+}

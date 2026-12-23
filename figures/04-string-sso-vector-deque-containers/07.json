@@ -1,0 +1,91 @@
+{
+  "type": "decision_tree",
+  "title": "核心顺序与有序容器选型树：按读写比例、引用稳定性与元素尺寸精准落位",
+  "subtitle": "避开 libstdc++ deque 512 B 小块退化与 flat_map O(N) 随机插入陷阱",
+  "badge": "容器选型树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "是否需要按键有序检索（而非纯序列）？"
+    },
+    {
+      "id": "q_seq",
+      "kind": "question",
+      "label": "是否要求高频双端推弹且永不令既有元素指针失效？"
+    },
+    {
+      "id": "o_vec",
+      "kind": "recommend",
+      "label": "默认选 std::vector + reserve()",
+      "detail": "最高缓存密度与硬件预取收益，90% 序列场景首选",
+      "tone": "green"
+    },
+    {
+      "id": "o_deq",
+      "kind": "recommend",
+      "label": "std::deque（大对象改用环形缓冲或指针队列）",
+      "detail": "元素 ≥ 512 B 时 libstdc++ deque 退化为每元素 1 次 malloc，须格外留神",
+      "tone": "amber"
+    },
+    {
+      "id": "q_ord",
+      "kind": "question",
+      "label": "有序字典是读多写少 / 批量构造，还是高频随机插删？"
+    },
+    {
+      "id": "o_flat",
+      "kind": "recommend",
+      "label": "C++23 std::flat_map（批量 sort + sorted_unique）",
+      "detail": "内存缩 4x、二分检索极快；注意单次插删为 O(N) 且会令迭代器失效",
+      "tone": "blue"
+    },
+    {
+      "id": "o_map",
+      "kind": "recommend",
+      "label": "std::map / B-Tree (absl::btree_map)",
+      "detail": "需要 O(log N) 随机写入或引用稳定性时保留树结构",
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "q_seq",
+      "label": "否（序列容器）",
+      "tone": "blue"
+    },
+    {
+      "from": "q1",
+      "to": "q_ord",
+      "label": "是（有序映射）",
+      "tone": "blue"
+    },
+    {
+      "from": "q_seq",
+      "to": "o_vec",
+      "label": "否（尾插为主）",
+      "tone": "green"
+    },
+    {
+      "from": "q_seq",
+      "to": "o_deq",
+      "label": "是（双端 + 指针稳定）",
+      "tone": "amber"
+    },
+    {
+      "from": "q_ord",
+      "to": "o_flat",
+      "label": "读多写少 / 批量建表",
+      "tone": "blue"
+    },
+    {
+      "from": "q_ord",
+      "to": "o_map",
+      "label": "高频随机写 / 需节点稳定",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：calc/04.py；LLVM 23.1.8 libc++ & GCC 16.2.0 libstdc++"
+}

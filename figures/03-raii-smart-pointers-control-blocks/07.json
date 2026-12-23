@@ -1,0 +1,84 @@
+{
+  "type": "quorum_ring",
+  "mode": "quorum",
+  "title": "shared_ptr 别名构造与 enable_shared_from_this 的指针解耦拓扑",
+  "subtitle": "别名构造允许 ptr 指向子成员而 ctrl* 守护父对象；重复构造独立控制块则直接引发双重释放",
+  "badge": "所有权拓扑",
+  "body_height": 450,
+  "nodes": [
+    {
+      "id": "sp1",
+      "label": "shared_ptr<Parent>",
+      "tag": "ptr=&parent",
+      "angle": -90,
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "cb",
+      "label": "唯一控制块 CB",
+      "tag": "use=2, 管理 Parent",
+      "angle": 0,
+      "tone": "green",
+      "icon": "server"
+    },
+    {
+      "id": "sp2",
+      "label": "别名 shared_ptr<Field>",
+      "tag": "ptr=&parent.field",
+      "angle": 90,
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "esft",
+      "label": "enable_shared_from_this",
+      "tag": "内置 weak_ptr 钩子",
+      "angle": 180,
+      "tone": "purple",
+      "icon": "server"
+    }
+  ],
+  "groups": [
+    {
+      "label": "共享同一控制块生命周期",
+      "members": [
+        "sp1",
+        "cb",
+        "sp2"
+      ],
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "sp1",
+      "to": "cb",
+      "label": "ctrl* 守护父对象",
+      "tone": "blue",
+      "curve": 14
+    },
+    {
+      "from": "sp2",
+      "to": "cb",
+      "label": "别名构造复用 ctrl*",
+      "tone": "amber",
+      "curve": 14
+    },
+    {
+      "from": "esft",
+      "to": "cb",
+      "label": "shared_from_this() 调 weak::lock()",
+      "tone": "purple",
+      "curve": 14
+    }
+  ],
+  "side_notes": [
+    {
+      "title": "致命陷阱：裸 this 重建 shared_ptr",
+      "text": "在成员函数里直接写 shared_ptr<T>(this) 会建第二份独立控制块，两边计数归零触发 Double Free；必须继承 enable_shared_from_this 且绝不在构造函数内调用 shared_from_this()。",
+      "tone": "rose"
+    }
+  ],
+  "note": "来源：libcxx/__memory/shared_ptr.h enable_shared_from_this & aliasing constructor"
+}

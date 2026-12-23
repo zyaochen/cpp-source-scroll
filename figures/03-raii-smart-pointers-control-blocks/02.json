@@ -1,0 +1,85 @@
+{
+  "type": "log_tape",
+  "title": "shared_ptr 控制块在 libc++ 占 24/32 B，在 libstdc++ 仅占 16/24 B",
+  "subtitle": "libc++ 用两个 8 B long 且以 0 起算；libstdc++ 用两个 4 B int 且以 1 起算，支持 64 位合并原子快路径",
+  "badge": "控制块剖面",
+  "panels": [
+    {
+      "label": "(a) libc++ __shared_weak_count（24 B 基块，new 构造需 32 B）",
+      "replicas": [
+        {
+          "label": "libc++ CB",
+          "role": "0 起算 / -1 销毁",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "vptr (8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "shared (8B)",
+              "state": "pending"
+            },
+            {
+              "idx": 3,
+              "term": 16,
+              "cmd": "weak (8B)",
+              "state": "pending"
+            },
+            {
+              "idx": 4,
+              "term": 24,
+              "cmd": "T*/T 本体",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) libstdc++ _Sp_counted_base（16 B 基块，支持 64 位合并读）",
+      "replicas": [
+        {
+          "label": "libstdc++ CB",
+          "role": "1 起算 / 0 销毁",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "vptr (8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "use (4B)",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 12,
+              "cmd": "weak (4B)",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 16,
+              "cmd": "T*/T 本体",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：libcxx/__memory/shared_count.h:45-106；libstdc++/bits/shared_ptr_base.h:124-192,392-415"
+}
