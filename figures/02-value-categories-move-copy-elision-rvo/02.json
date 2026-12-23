@@ -1,0 +1,102 @@
+{
+  "type": "spacetime",
+  "title": "C++17 强制拷贝省略把 prvalue 直接落盘进调用方 sret 槽位",
+  "subtitle": "f() 返回大对象给 Caller：不再构造临时对象，Clang EmitAggExpr 直接把目标地址一路透传到底层构造",
+  "badge": "sret 透传时序",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "caller",
+      "label": "调用方栈帧",
+      "role": "分配目标对象 x",
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "abi",
+      "label": "SysV ABI sret",
+      "role": "rdi = &x 隐式首参",
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "callee",
+      "label": "make_widget()",
+      "role": "EmitAggExpr 槽位",
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "ctor",
+      "label": "Widget::Widget",
+      "role": "原位构造 (this=&x)",
+      "tone": "slate",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "caller",
+      "t": 0.6,
+      "kind": "dot",
+      "label": "在栈上预留未初始化槽位 &x",
+      "tone": "blue"
+    },
+    {
+      "node": "ctor",
+      "t": 4.2,
+      "kind": "dot",
+      "label": "直接在 &x 写入成员（0 临时对象）",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "caller",
+      "to": "abi",
+      "t1": 1.0,
+      "t2": 2.0,
+      "label": "lea rdi, [rbp - off_x]",
+      "mono": true,
+      "tone": "blue"
+    },
+    {
+      "from": "abi",
+      "to": "callee",
+      "t1": 2.2,
+      "t2": 3.2,
+      "label": "call make_widget(sret=&x)",
+      "mono": true,
+      "tone": "amber"
+    },
+    {
+      "from": "callee",
+      "to": "ctor",
+      "t1": 3.4,
+      "t2": 4.0,
+      "label": "透传 Slot=&x，禁建临时",
+      "mono": true,
+      "tone": "green"
+    },
+    {
+      "from": "ctor",
+      "to": "caller",
+      "t1": 4.8,
+      "t2": 6.0,
+      "label": "ret（即使删除拷贝/移动构造仍可编译）",
+      "mono": true,
+      "tone": "slate"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "callee",
+      "t": 3.6,
+      "text": "C++17 P0135R1 起 prvalue 不再产生临时对象，因此 std::mutex 等不可移动类型也能按值返回。",
+      "side": "bottom",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：clang/lib/CodeGen/CGExprAgg.cpp:808 EmitAggExpr；ISO C++17 [basic.lval]"
+}

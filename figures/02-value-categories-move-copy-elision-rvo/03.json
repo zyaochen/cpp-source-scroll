@@ -1,0 +1,67 @@
+{
+  "type": "decision_tree",
+  "title": "Clang Sema::getNamedReturnInfo 判定 return 语句走 NRVO、隐式移动还是拷贝",
+  "subtitle": "SemaStmt.cpp:3509-3592 按作用域、对齐、类型匹配与返回分支一致性分层裁决",
+  "badge": "NRVO 判定树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "return expr 是否写了 std::move(x) 或返回非局部自动变量？"
+    },
+    {
+      "id": "o_pess",
+      "kind": "recommend",
+      "label": "彻底丧失 NRVO（触发 -Wpessimizing-move）",
+      "detail": "std::move(x) 变成 xvalue，强制走移动构造，无法直接建在 sret 槽位",
+      "tone": "rose"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "变量是否为普通自动局部对象（非形参/非 catch/非过度对齐）且多分支同对象？"
+    },
+    {
+      "id": "o_nrvo",
+      "kind": "recommend",
+      "label": "MoveEligibleAndCopyElidable（启用 NRVO）",
+      "detail": "Clang 将局部变量直接绑定至 sret 地址，0 拷贝且 0 移动（多分支返回不同局部变量则失效）",
+      "tone": "green"
+    },
+    {
+      "id": "o_imove",
+      "kind": "recommend",
+      "label": "退化为 MoveEligible（C++20/23 隐式移动）",
+      "detail": "按值形参、catch 变量、右值引用或 alignas 超对齐局部量不能 NRVO，但自动优先移动构造",
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_pess",
+      "label": "是（显式 std::move 或非局部）",
+      "tone": "rose"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（裸标识符 return x;）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_nrvo",
+      "label": "是（单候选局部变量）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "o_imove",
+      "label": "否（形参/多分支/超对齐）",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：clang/lib/Sema/SemaStmt.cpp:3509-3592；llvm/llvm-project#53847"
+}

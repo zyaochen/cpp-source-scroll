@@ -1,0 +1,67 @@
+{
+  "type": "decision_tree",
+  "title": "std::vector 扩容用 move_if_noexcept 守卫强异常安全，漏写 noexcept 退回全量深拷贝",
+  "subtitle": "2^20 次 push_back 触发 1,048,575 次搬迁：是否标注 noexcept 决定 256 MiB 拷贝还是 0 B 拷贝",
+  "badge": "异常安全决策",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "元素类型 T 的移动构造函数是否标记 noexcept？"
+    },
+    {
+      "id": "o_move",
+      "kind": "recommend",
+      "label": "调用移动构造（0 B 堆深拷贝）",
+      "detail": "is_nothrow_move_constructible_v<T> == true，104 万次搬迁仅交换指针",
+      "tone": "green"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "类型 T 是否存在可用的拷贝构造函数？"
+    },
+    {
+      "id": "o_copy",
+      "kind": "recommend",
+      "label": "静默退回拷贝构造（256.0 MiB 隐性深拷贝）",
+      "detail": "为保 vector::push_back 强异常安全（半途抛异常时旧数组完好），被迫全量拷贝",
+      "tone": "rose"
+    },
+    {
+      "id": "o_force",
+      "kind": "recommend",
+      "label": "仅可移动类型被迫调用可能抛异常的移动",
+      "detail": "如 move-only 类型未标 noexcept，只能冒险移动，失败时仅保基本异常安全",
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_move",
+      "label": "是（推荐默认标注）",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（漏写 noexcept）",
+      "tone": "rose"
+    },
+    {
+      "from": "q2",
+      "to": "o_copy",
+      "label": "是",
+      "tone": "rose"
+    },
+    {
+      "from": "q2",
+      "to": "o_force",
+      "label": "否（删除了拷贝构造）",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：calc/02.py；libcxx/include/__utility/move.h move_if_noexcept"
+}

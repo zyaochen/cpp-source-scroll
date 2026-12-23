@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "值传递与移动语义二十年演进：从 C++98 临时对象税到 C++26 隐式移动与平凡重定位",
+  "subtitle": "消除「按值返回与传参」性能惩罚的四次标准里程碑",
+  "badge": "演进主线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "C++98 / 03",
+      "title": "拷贝构造主导与可选 RVO",
+      "problem": "按值返回大容器必须深拷贝或依赖非强制的编译器 RVO，逼迫 API 退化为出参指针",
+      "breakthrough": "标准允许拷贝省略（as-if 例外），但仍要求拷贝构造函数必须可访问",
+      "new_pain": "不可拷贝资源（如句柄/锁）完全无法按值传递，容器扩容只能全量深拷贝",
+      "tone": "slate"
+    },
+    {
+      "era": "C++11",
+      "title": "右值引用、移动语义与完美转发",
+      "problem": "需要一种语言级区分「可窃取资源」与「需保留原值」的机制",
+      "breakthrough": "引入 T&&、五类值类别、std::move/forward 与 move_if_noexcept，释放零拷贝资源转移",
+      "new_pain": "遗漏 noexcept 静默退回拷贝；非平凡小对象仍受旧 ABI 拖累无法走寄存器",
+      "tone": "blue"
+    },
+    {
+      "era": "C++17",
+      "title": "强制拷贝省略（P0135R1）",
+      "problem": "prvalue 语义与 RVO 仍由编译器自由裁量，不可移动类型无法按值返回",
+      "breakthrough": "重新定义 prvalue 为「未物化的初始化配方」，强制直接构造在目标地址上",
+      "new_pain": "具名局部变量 NRVO 仍非强制，且多分支返回不同对象时回退到移动",
+      "tone": "green"
+    },
+    {
+      "era": "C++20 / 23 / 26",
+      "title": "简化隐式移动（P2266）与 trivial_abi",
+      "problem": "右值引用形参与 return 语句的隐式移动规则碎片化，重定位语义长期缺失",
+      "breakthrough": "C++23 P2266 统一 return 表达式的 xvalue 隐式移动；Clang/libc++ 推进 trivial_abi 与平凡重定位",
+      "new_pain": "跨编译器 ABI 绑定与属性交互（如 #215142/#222294）仍需严格护栏",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：ISO C++11/17/23 提案（P0135R1、P2266R3）；Clang 23.1.8 & GCC 16.2.0 源码"
+}

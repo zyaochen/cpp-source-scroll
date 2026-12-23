@@ -1,0 +1,54 @@
+{
+  "type": "matrix_diff",
+  "title": "1,000 万次返回 4 KiB vector：拷贝、移动与 NRVO 的数量级差距",
+  "subtitle": "通过 calc/02.py 复算三种返回路径的堆拷贝字节、构造调用次数与耗时对比",
+  "badge": "量化实算",
+  "width": 1160,
+  "name_col_width": 200,
+  "name_col_title": "返回策略",
+  "columns": [
+    "单次动作",
+    "1,000 万次堆拷贝总量",
+    "估算总耗时",
+    "常见误用陷阱"
+  ],
+  "rows": [
+    {
+      "name": "传统深拷贝",
+      "subtitle": "无移动 / const 返回",
+      "badge": "38.15 GiB",
+      "tone": "rose",
+      "cells": [
+        "malloc + 4 KiB memcpy + free",
+        "38.15 GiB",
+        "~1,800 ms",
+        "误写 const T f() 彻底阻断移动与拷贝省略"
+      ]
+    },
+    {
+      "name": "显式移动 (Move)",
+      "subtitle": "return std::move(v);",
+      "badge": "0 B 堆拷贝",
+      "tone": "amber",
+      "cells": [
+        "3 指针交换 + 源置空 + 空析构",
+        "0 B",
+        "~25.0 ms（快 72x）",
+        "写多余 std::move(v) 破坏 NRVO 白白多一次移动"
+      ]
+    },
+    {
+      "name": "NRVO / C++17 prvalue",
+      "subtitle": "return v; / return T{};",
+      "badge": "0 构造",
+      "tone": "green",
+      "cells": [
+        "直接原位构造进调用方 sret 槽",
+        "0 B",
+        "~0.0 ms（零额外开销）",
+        "if/else 返回不同局部对象或超对齐局部量会令 NRVO 失效"
+      ]
+    }
+  ],
+  "note": "来源：calc/02.py；clang/lib/Sema/SemaStmt.cpp:3509 getNamedReturnInfo"
+}

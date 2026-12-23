@@ -1,0 +1,54 @@
+{
+  "type": "matrix_diff",
+  "title": "C++11/17 用「有身份」与「可被移动」两根正交轴划分五类表达式",
+  "subtitle": "glvalue = lvalue ∪ xvalue，rvalue = prvalue ∪ xvalue；Clang Expr.h 仅用 3 种 ValueKind 表达全部语义",
+  "badge": "值类别矩阵",
+  "width": 1160,
+  "name_col_width": 180,
+  "name_col_title": "值类别",
+  "columns": [
+    "是否具有身份 (glvalue)",
+    "资源可被窃取 (rvalue)",
+    "Clang ExprValueKind",
+    "典型表达式示例"
+  ],
+  "rows": [
+    {
+      "name": "lvalue (左值)",
+      "subtitle": "有身份、不可默认窃取",
+      "badge": "VK_LValue",
+      "tone": "blue",
+      "cells": [
+        "是（可取地址、持久存储）",
+        "否（须显式 std::move 转 xvalue）",
+        "VK_LValue",
+        "具名变量 x、字符串字面量、解引用 *p"
+      ]
+    },
+    {
+      "name": "xvalue (将亡值)",
+      "subtitle": "有身份且可被移动",
+      "badge": "VK_XValue",
+      "tone": "amber",
+      "cells": [
+        "是（对象已在内存存在）",
+        "是（可绑定 T&& 触发移动构造）",
+        "VK_XValue",
+        "std::move(x)、返回 T&& 的函数调用"
+      ]
+    },
+    {
+      "name": "prvalue (纯右值)",
+      "subtitle": "无身份、C++17 起即初始化器",
+      "badge": "VK_PRValue",
+      "tone": "green",
+      "cells": [
+        "否（C++17 前为临时对象，后为配方）",
+        "是（直接原位构造，零拷贝省略）",
+        "VK_PRValue",
+        "字面量 42、按值返回函数 f()、T{args}"
+      ]
+    }
+  ],
+  "note": "来源：clang/include/clang/AST/Expr.h:284-287；ISO C++17 P0135R1 值类别重构"
+}

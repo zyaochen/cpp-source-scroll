@@ -1,0 +1,79 @@
+{
+  "type": "log_tape",
+  "title": "经典 Itanium ABI 迫使 8 B unique_ptr 经栈传递，trivial_abi 属性恢复寄存器直传",
+  "subtitle": "SysV AMD64 ABI 规定任何含非平凡析构/移动的类型均须由调用方建栈槽并传隐式指针",
+  "badge": "调用约定对比",
+  "panels": [
+    {
+      "label": "(a) 经典 Itanium ABI 传参 take(std::unique_ptr<T>)（4 次额外栈/内存操作）",
+      "replicas": [
+        {
+          "label": "Standard ABI",
+          "role": "hidden ptr in rdi",
+          "icon": "server",
+          "tone": "rose",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "建临时栈槽",
+              "state": "conflict"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "rdi=&slot",
+              "state": "conflict"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "rax=[rdi]",
+              "state": "pending"
+            },
+            {
+              "idx": 4,
+              "term": 4,
+              "cmd": "判空调~ptr",
+              "state": "conflict"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) [[clang::trivial_abi]] 传参 take(unique_ptr<T>)（零栈槽、纯寄存器 rdi 移交）",
+      "replicas": [
+        {
+          "label": "trivial_abi",
+          "role": "direct reg rdi",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "rdi=ptr",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "直用 rdi",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "就地~ptr",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "1 亿次跨 TU 调用省去 4 亿次栈访存（~180 ms）；注意析构顺序从调用方全表达式末尾变为被调方返回前（ABI 变更）"
+}

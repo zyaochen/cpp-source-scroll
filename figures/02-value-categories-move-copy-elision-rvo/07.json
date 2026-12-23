@@ -1,0 +1,66 @@
+{
+  "type": "matrix_diff",
+  "title": "SysV AMD64 返回值寄存器门槛与跨 ABI 属性分叉对照",
+  "subtitle": "SemaDeclCXX.cpp:6975 canPassInRegisters 决定值类型能否走 rax:rdx 而非隐藏 sret 指针",
+  "badge": "ABI 门槛对照",
+  "width": 1160,
+  "name_col_width": 210,
+  "name_col_title": "类型特征",
+  "columns": [
+    "尺寸",
+    "canPassInRegisters()",
+    "x86-64 返回/传参通道",
+    "关键工程注意点"
+  ],
+  "rows": [
+    {
+      "name": "平凡小结构体 (POD)",
+      "subtitle": "如 pair<int, int>",
+      "badge": "寄存器",
+      "tone": "green",
+      "cells": [
+        "≤ 16 B",
+        "true",
+        "rax / rax:rdx（0 栈开销）",
+        "无需写 move，按值返回即为最优"
+      ]
+    },
+    {
+      "name": "平凡大结构体",
+      "subtitle": "如 array<double, 4>",
+      "badge": "sret",
+      "tone": "blue",
+      "cells": [
+        "> 16 B（如 32 B）",
+        "true（仍超 2 寄存器）",
+        "调用方传隐藏 sret 指针 rdi",
+        "依赖 C++17 prvalue / NRVO 消除拷贝"
+      ]
+    },
+    {
+      "name": "非平凡 8 B 包装类",
+      "subtitle": "标准 std::unique_ptr",
+      "badge": "强制 sret",
+      "tone": "rose",
+      "cells": [
+        "8 B",
+        "false（非平凡析构）",
+        "强制走栈 + 隐式指针",
+        "即使只有 1 个指针也无法进寄存器"
+      ]
+    },
+    {
+      "name": "[[clang::trivial_abi]]",
+      "subtitle": "libc++ 可选 ABI 模式",
+      "badge": "寄存器移交",
+      "tone": "amber",
+      "cells": [
+        "≤ 16 B",
+        "true（覆盖默认规则）",
+        "rax / rdi 直传，被调方析构",
+        "跨编译器不兼容，影响 __is_trivially_relocatable（#222294）"
+      ]
+    }
+  ],
+  "note": "来源：SemaDeclCXX.cpp:6975；ItaniumCXXABI.cpp:76,1390；LLVM #88857/#215142/#222294"
+}

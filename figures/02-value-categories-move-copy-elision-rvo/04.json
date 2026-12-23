@@ -1,0 +1,81 @@
+{
+  "type": "state_machine",
+  "title": "对象被 std::move 后进入「合法但未指定状态」，仅保证析构与重赋值安全",
+  "subtitle": "std::move 本身不生成任何机器指令，真正的资源转移发生在移动构造函数内部",
+  "badge": "生命周期状态机",
+  "row_height": 170,
+  "states": [
+    {
+      "id": "init",
+      "label": "活跃态 (Active)",
+      "sub": "持有堆缓冲区 ptr 与 size",
+      "row": 0,
+      "col": 0,
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "xval",
+      "label": "xvalue 转换",
+      "sub": "static_cast<T&&>（零指令）",
+      "row": 0,
+      "col": 1,
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "moved",
+      "label": "已移动态 (Moved-From)",
+      "sub": "ptr=nullptr，仍合法但值未指定",
+      "row": 1,
+      "col": 1,
+      "tone": "rose",
+      "icon": "server"
+    },
+    {
+      "id": "dead",
+      "label": "已析构 / 重赋值",
+      "sub": "离开作用域安全析构或重新赋值复活",
+      "row": 1,
+      "col": 0,
+      "tone": "green",
+      "icon": "crown"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "init",
+      "to": "xval",
+      "label": "std::move(obj)",
+      "tone": "amber",
+      "curve": -12
+    },
+    {
+      "from": "xval",
+      "to": "moved",
+      "label": "目标调用 T(T&&) 窃取 ptr",
+      "tone": "rose",
+      "curve": 0
+    },
+    {
+      "from": "moved",
+      "to": "dead",
+      "label": "~T() / obj = new_val",
+      "tone": "green",
+      "curve": 12
+    },
+    {
+      "from": "dead",
+      "to": "init",
+      "label": "重赋值恢复确定状态",
+      "tone": "blue",
+      "curve": 0
+    }
+  ],
+  "guards_title": "std::move 常见踩坑红线",
+  "guards": [
+    "对 const T 对象调用 std::move 得到 const T&&，重载决议静默退回拷贝构造而非移动",
+    "自移动赋值（x = std::move(x)）必须保护，否则先 delete 自身资源再复制野指针"
+  ],
+  "note": "来源：ISO C++ [lib.types.movedfrom]；libc++ __utility/move.h"
+}
