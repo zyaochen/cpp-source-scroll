@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "libc++abi、LTO 与 BOLT 异常处理的三起真实上游缺陷复盘",
+  "subtitle": "全部来自 llvm/llvm-project 公开 Issue/PR，揭示异常元数据链路的脆弱耦合点",
+  "badge": "公开事故",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游缺陷编号",
+  "columns": [
+    "故障现象与组件",
+    "底层源码根因",
+    "工程规避与验证"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #120657",
+      "subtitle": "2024-12 · LTO FunctionAttrs",
+      "badge": "误推 nounwind",
+      "tone": "rose",
+      "cells": [
+        "开启 LTO 静态链接运行时后，抛出 C++ 异常直接 std::terminate",
+        "PostOrderFunctionAttrsPass 对内部可见的 __cxa_throw 错误推导出 nounwind 属性",
+        "升级含修复的 LLVM 并对 LTO 发布包必跑 try/catch 冒烟用例"
+      ]
+    },
+    {
+      "name": "LLVM #142987",
+      "subtitle": "2025-06 · BOLT + Static glibc",
+      "badge": "运行期 abort",
+      "tone": "amber",
+      "cells": [
+        "对静态链接 glibc 的 C++ 二进制运行 BOLT 后，抛异常直接触发 abort",
+        "BOLT 重排函数代码段后静态 glibc 的 .eh_frame 注册偏移未能同步对齐",
+        "BOLT 流水线验收清单必须显式包含一条真实 throw/catch 路径测试"
+      ]
+    },
+    {
+      "name": "LLVM #248333",
+      "subtitle": "2026-12 · libc++abi 强制展开",
+      "badge": "外部异常失配",
+      "tone": "blue",
+      "cells": [
+        "POSIX 线程取消等外部异常（foreign exception）被重新抛出时展开中断",
+        "libc++abi 在 rethrow 外部异常路径未正确恢复 _Unwind_Resume 强制展开状态",
+        "跨语言/带线程取消的库中慎用 catch(...) 吞掉未知异常，须原样 rethrow"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#120657、#142987、#248333"
+}

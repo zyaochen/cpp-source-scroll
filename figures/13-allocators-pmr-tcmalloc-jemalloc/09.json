@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ 内存分配演进：从单锁 dlmalloc 到 rseq Per-CPU、PMR 与 C++26 生态",
+  "subtitle": "围绕多核扩展性、碎片治理与对象局部性持续突破内存墙",
+  "badge": "演进路线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "1990s–2005",
+      "title": "dlmalloc / ptmalloc2 时代",
+      "problem": "单核到早期多核需要通用堆与基础线程安全",
+      "breakthrough": "边界标记空闲链表与多 Arena 奠定 Linux 默认堆基线",
+      "new_pain": "高核数锁争抢、跨线程释放失衡与严重碎片膨胀",
+      "tone": "slate"
+    },
+    {
+      "era": "2005–2016",
+      "title": "Per-Thread Cache 黄金期",
+      "problem": "几十核服务器下 Arena 锁成为吞吐头号瓶颈",
+      "breakthrough": "TCMalloc / jemalloc 线程本地无锁缓存将快路径压进 15 ns",
+      "new_pain": "数千线程服务里每线程缓存白白吞掉数 GiB 闲置内存",
+      "tone": "blue"
+    },
+    {
+      "era": "2017–2022",
+      "title": "C++17 PMR 与 rseq Per-CPU",
+      "problem": "STL 传统分配器污染容器类型；线程缓存随线程数失控",
+      "breakthrough": "PMR 多态内存池落地标准库；tcmalloc 借 Linux rseq 省 62.5x 缓存",
+      "new_pain": "HugePage 时代单个长寿小对象钉死整页的外部碎片加剧",
+      "tone": "amber"
+    },
+    {
+      "era": "2023–2026",
+      "title": "HugePage-Aware 与智能画像",
+      "problem": "2 MiB 大页普及使传统 4 KiB 页堆治理策略失效",
+      "breakthrough": "tcmalloc Temeraire 大页感知与 jemalloc 碎片画像器常态化",
+      "new_pain": "AI/高吞吐服务进一步走向对象级 Arena + 零拷贝池化协同",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：TCMalloc / jemalloc / ISO C++17–26 <memory_resource> 演进史"
+}

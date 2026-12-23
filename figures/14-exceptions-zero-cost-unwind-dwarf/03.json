@@ -1,0 +1,44 @@
+{
+  "type": "log_tape",
+  "title": "所谓「零开销」的真实空间代价：.eh_frame 与 LSDA 让二进制只读段膨胀 +16%",
+  "subtitle": "100 MiB .text 服务约附带 16 MiB 异常展开元数据，冷启动与 I-Cache 皆受牵连",
+  "badge": "元数据布局",
+  "panels": [
+    {
+      "label": "(a) ELF 异常展开三大静态只读元数据表（替代运行期注册）",
+      "replicas": [
+        {
+          "label": "ELF EH 元数据",
+          "role": "+16 MiB / 100 MiB .text",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": ".eh_frame_hdr",
+              "state": "ok",
+              "note": "PC 二分索引表"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": ".eh_frame",
+              "state": "ok",
+              "note": "DWARF CFI 字节码"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "LSDA 表",
+              "state": "ok",
+              "note": ".gcc_except_table"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/14.py；DWARF Call Frame Information (CFI) & Itanium C++ ABI LSDA 规范"
+}

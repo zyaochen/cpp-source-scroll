@@ -1,0 +1,83 @@
+{
+  "type": "log_tape",
+  "title": "100 万次 32 B 短生命周期小分配耗时对比：glibc malloc、tcmalloc 与 PMR 线性池",
+  "subtitle": "std::pmr::monotonic_buffer_resource 凭 O(1) 指针递增实现 25 倍于 glibc 的吞吐（calc/13.py）",
+  "badge": "分配耗时",
+  "panels": [
+    {
+      "label": "(a) 16 线程高并发下 100 万次 32 B 请求级分配+释放总耗时",
+      "replicas": [
+        {
+          "label": "glibc ptmalloc2",
+          "role": "基线 1.0x",
+          "icon": "warning",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 45,
+              "cmd": "45.0 ns",
+              "state": "conflict",
+              "note": "Arena 锁争抢"
+            },
+            {
+              "idx": 2,
+              "term": 45,
+              "cmd": "45.0 ms",
+              "state": "conflict",
+              "note": "1M 次总耗时"
+            }
+          ]
+        },
+        {
+          "label": "tcmalloc/jemalloc",
+          "role": "快 3.8x",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 12,
+              "cmd": "12.0 ns",
+              "state": "ok",
+              "note": "无锁快路径"
+            },
+            {
+              "idx": 2,
+              "term": 12,
+              "cmd": "12.0 ms",
+              "state": "ok",
+              "note": "1M 次总耗时"
+            }
+          ]
+        },
+        {
+          "label": "PMR Monotonic",
+          "role": "快 25.0x（批释放）",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 2,
+              "cmd": "1.8 ns",
+              "state": "ok",
+              "note": "单次指针加法"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "1.8 ms",
+              "state": "ok",
+              "note": "0 次单点 free"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/13.py；libcxx/src/memory_resource.cpp；libstdc++-v3/src/c++17/memory_resource.cc"
+}

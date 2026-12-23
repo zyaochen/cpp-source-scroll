@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "高并发多线程抛出异常的隐蔽雪崩：glibc dl_iterate_phdr 全局锁序列化",
+  "subtitle": "1 线程 throw 仅 3.5 us，32 线程并发争抢全局锁时尾延迟飙破 80 us（>22 倍恶化）",
+  "badge": "并发雪崩",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "t1",
+      "label": "Worker 线程 1",
+      "role": "高频 throw",
+      "tone": "rose",
+      "icon": "warning"
+    },
+    {
+      "id": "t32",
+      "label": "Worker 线程 32",
+      "role": "并发 throw",
+      "tone": "amber",
+      "icon": "warning"
+    },
+    {
+      "id": "lock",
+      "label": "glibc ld.so 锁",
+      "role": "_dl_load_write_lock",
+      "tone": "slate",
+      "icon": "crown"
+    },
+    {
+      "id": "phdr",
+      "label": ".eh_frame_hdr",
+      "role": "二分查 FDE",
+      "tone": "blue",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "lock",
+      "t": 2.4,
+      "kind": "dot",
+      "label": "线程 1 持锁扫描已加载共享库列表",
+      "tone": "rose"
+    },
+    {
+      "node": "lock",
+      "t": 4.8,
+      "kind": "dot",
+      "label": "其余 31 线程排队空转，P99 从 3.5us 炸至 >80us",
+      "tone": "amber"
+    }
+  ],
+  "messages": [
+    {
+      "from": "t1",
+      "to": "lock",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "dl_iterate_phdr() 抢锁",
+      "mono": true,
+      "tone": "rose"
+    },
+    {
+      "from": "t32",
+      "to": "lock",
+      "t1": 1.0,
+      "t2": 2.2,
+      "label": "并发抢锁被 futex 阻塞",
+      "mono": false,
+      "tone": "amber"
+    },
+    {
+      "from": "lock",
+      "to": "phdr",
+      "t1": 2.6,
+      "t2": 3.6,
+      "label": "定位所属 .so 并查表",
+      "mono": false,
+      "tone": "blue"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "lock",
+      "t": 3.4,
+      "text": "高并发网络服务绝不能把「客户端参数非法」这类可预期 1%–5% 错误路径做成 throw，否则一次恶意突发流量直接把全进程锁死！",
+      "side": "bottom",
+      "tone": "rose"
+    }
+  ],
+  "note": "来源：calc/14.py；glibc _dl_find_object 无锁改进（glibc 2.35+）与 LLVM libunwind 并发优化"
+}

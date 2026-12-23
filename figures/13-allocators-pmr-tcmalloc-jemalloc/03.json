@@ -1,0 +1,60 @@
+{
+  "type": "log_tape",
+  "title": "tcmalloc Per-Thread 缓存 vs Linux rseq Per-CPU 缓存：62.5 倍内存瘦身",
+  "subtitle": "2,000 线程 / 64 核服务器上，Per-CPU Slab 将闲置缓存从 7.81 GiB 压至 128 MiB（calc/13.py）",
+  "badge": "rseq Per-CPU",
+  "panels": [
+    {
+      "label": "(a) 2,000 线程 × 64 核服务器空闲缓存驻留内存对比",
+      "replicas": [
+        {
+          "label": "旧 Per-Thread",
+          "role": "随线程数线性爆炸",
+          "icon": "warning",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 2000,
+              "cmd": "2000 线程",
+              "state": "conflict",
+              "note": "各持 4 MiB"
+            },
+            {
+              "idx": 2,
+              "term": 8000,
+              "cmd": "7.81 GiB",
+              "state": "conflict",
+              "note": "大量闲置浪费"
+            }
+          ]
+        },
+        {
+          "label": "新 rseq Per-CPU",
+          "role": "仅随物理核数缩放",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 64,
+              "cmd": "64 CPU",
+              "state": "ok",
+              "note": "每核 2 MiB"
+            },
+            {
+              "idx": 2,
+              "term": 128,
+              "cmd": "128 MiB",
+              "state": "ok",
+              "note": "省 62.5 倍 RAM"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/13.py；Google TCMalloc Per-CPU Mode (Linux restartable sequences rseq)"
+}

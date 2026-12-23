@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "C++17 对齐分配与 C++14 Sized Deallocation：从 operator new 到底层页释放",
+  "subtitle": "为何手写对齐 SIMD 结构体（alignas(64)）与传递 size 能直接砍掉一次页表反查",
+  "badge": "new/delete ABI",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "usr",
+      "label": "C++ 业务代码",
+      "role": "new / delete",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "op",
+      "label": "operator new/del",
+      "role": "C++14/17 重载",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "alloc",
+      "label": "tcmalloc/jemalloc",
+      "role": "Size Class 路由",
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "os",
+      "label": "Linux 内核",
+      "role": "madvise(MADV_DONTNEED)",
+      "tone": "amber",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "alloc",
+      "t": 2.4,
+      "kind": "dot",
+      "label": "凭 size 直接 O(1) 定位档位，免查 PageMap",
+      "tone": "green"
+    },
+    {
+      "node": "os",
+      "t": 5.0,
+      "kind": "dot",
+      "label": "衰减计时到期，异步归还物理页帧降 RSS",
+      "tone": "amber"
+    }
+  ],
+  "messages": [
+    {
+      "from": "usr",
+      "to": "op",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "operator new(sz, std::align_val_t{64})",
+      "mono": true,
+      "tone": "slate"
+    },
+    {
+      "from": "op",
+      "to": "alloc",
+      "t1": 1.8,
+      "t2": 2.8,
+      "label": "operator delete(ptr, sz) Sized Free",
+      "mono": true,
+      "tone": "blue"
+    },
+    {
+      "from": "alloc",
+      "to": "os",
+      "t1": 3.4,
+      "t2": 4.6,
+      "label": "madvise(MADV_DONTNEED / MADV_FREE)",
+      "mono": true,
+      "tone": "amber"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "alloc",
+      "t": 2.4,
+      "text": "开启 -fsized-deallocation 让 delete 直接传入已知对象字节数，tcmalloc/jemalloc 省去一次昂贵的基数树页表查档。",
+      "side": "bottom",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：ISO C++14 Sized Deallocation (N3778)；ISO C++17 Over-Aligned Allocation (P0035R4)"
+}

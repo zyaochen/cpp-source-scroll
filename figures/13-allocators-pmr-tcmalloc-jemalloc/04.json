@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "四大 C++ 生产分配器内核对比：glibc ptmalloc2、tcmalloc、jemalloc 与 mimalloc",
+  "subtitle": "围绕缓存粒度、Size Class 碎片率、页归还策略与观测能力四维拆解",
+  "badge": "分配器对照",
+  "width": 1160,
+  "name_col_width": 185,
+  "name_col_title": "分配器",
+  "columns": [
+    "快路径并发结构",
+    "碎片率与页面归还",
+    "生产强项与典型短板"
+  ],
+  "rows": [
+    {
+      "name": "glibc ptmalloc2",
+      "subtitle": "Linux 默认分配器",
+      "badge": "保守基线",
+      "tone": "slate",
+      "cells": [
+        "每线程 64 槽 tcache + 8×核数 Arena（易锁争抢）",
+        "边界标记链表易产生外部碎片，sbrk 高水位难回缩",
+        "零依赖；高并发多线程或跨线程释放易出现 RSS 虚高"
+      ]
+    },
+    {
+      "name": "Google tcmalloc",
+      "subtitle": "rseq Per-CPU + HugePage",
+      "badge": "数据中心主力",
+      "tone": "blue",
+      "cells": [
+        "Linux rseq 无锁 Per-CPU Slab → CentralFreeList → PageHeap",
+        "HugePage-Aware PageAllocator + 细粒度 Size Class",
+        "极致低延迟与高核数扩展性；需 Linux 4.18+ rseq"
+      ]
+    },
+    {
+      "name": "jemalloc",
+      "subtitle": "多 Arena + 衰减定时归还",
+      "badge": "碎片治理强",
+      "tone": "green",
+      "cells": [
+        "Thread Cache (tcache) → 固定映射 Arena（无全局锁）",
+        "12.5% 步进 Size Class（1032 B 仅 10.4% 废料）+ dirty/muzzy decay",
+        "极稳的长期 RSS 控碎片与原生 heap prof 火焰图"
+      ]
+    },
+    {
+      "name": "Microsoft mimalloc",
+      "subtitle": "Sharded Free-List",
+      "badge": "轻量极速",
+      "tone": "amber",
+      "cells": [
+        "页级分片空闲链表 + 跨线程释放无锁原子队列",
+        "紧凑 64 KiB 段页布局，缓存局部性极佳",
+        "跨线程生产者-消费者模式表现亮眼，易静态嵌入"
+      ]
+    }
+  ],
+  "note": "来源：calc/13.py；tcmalloc / jemalloc / glibc malloc / mimalloc 上游设计文档"
+}

@@ -1,0 +1,60 @@
+{
+  "type": "log_tape",
+  "title": "Itanium 零开销异常 vs std::expected：正常路径 0.8 ns，1% 异常率竟慢 35.6 倍",
+  "subtitle": "1,000 万次调用在 1% 错误率下的总耗时对照（calc/14.py 实算）",
+  "badge": "开销反转",
+  "panels": [
+    {
+      "label": "(a) 1,000 万次调用 @ 1% 错误率（10 万次出错）总耗时",
+      "replicas": [
+        {
+          "label": "C++ throw",
+          "role": "单次抛出 3,500 ns",
+          "icon": "warning",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "正常 0.8ns",
+              "state": "ok",
+              "note": "零额外分支"
+            },
+            {
+              "idx": 2,
+              "term": 358,
+              "cmd": "总 357.9ms",
+              "state": "conflict",
+              "note": "2333x 单错差"
+            }
+          ]
+        },
+        {
+          "label": "std::expected",
+          "role": "单次出错仅 1.5 ns",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "正常 1.0ns",
+              "state": "ok",
+              "note": "1次寄存器测"
+            },
+            {
+              "idx": 2,
+              "term": 10,
+              "cmd": "总 10.05ms",
+              "state": "ok",
+              "note": "快 35.6 倍"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/14.py；Itanium C++ ABI Exception Handling；C++23 std::expected"
+}

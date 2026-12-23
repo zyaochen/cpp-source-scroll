@@ -1,0 +1,102 @@
+{
+  "type": "spacetime",
+  "title": "Itanium ABI 两阶段栈展开（Two-Phase Unwind）全链路源码时序",
+  "subtitle": "cxa_exception.cpp:279 → UnwindLevel1.c:111 → cxa_personality.cpp:1025 协同",
+  "badge": "两阶段展开",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "usr",
+      "label": "throw 表达式",
+      "role": "cxa_exception.cpp",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "unw",
+      "label": "libunwind/libgcc",
+      "role": "_Unwind_Raise",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "pers",
+      "label": "__gxx_personality",
+      "role": "scan_eh_tab LSDA",
+      "tone": "amber",
+      "icon": "crown"
+    },
+    {
+      "id": "frame",
+      "label": "调用栈与析构",
+      "role": "Landing Pad",
+      "tone": "green",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "unw",
+      "t": 2.2,
+      "kind": "dot",
+      "label": "Phase 1 搜索：逐帧解码 .eh_frame，不破坏原栈",
+      "tone": "blue"
+    },
+    {
+      "node": "frame",
+      "t": 5.2,
+      "kind": "dot",
+      "label": "Phase 2 清理：跳入 Landing Pad 跑析构并落入 catch",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "usr",
+      "to": "unw",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "__cxa_allocate_exception + __cxa_throw",
+      "mono": true,
+      "tone": "slate"
+    },
+    {
+      "from": "unw",
+      "to": "pers",
+      "t1": 2.4,
+      "t2": 3.4,
+      "label": "_UA_SEARCH_PHASE 查 LSDA 匹配 catch",
+      "mono": true,
+      "tone": "amber"
+    },
+    {
+      "from": "pers",
+      "to": "unw",
+      "t1": 3.6,
+      "t2": 4.2,
+      "label": "返回 _URC_HANDLER_FOUND",
+      "mono": true,
+      "tone": "blue"
+    },
+    {
+      "from": "unw",
+      "to": "frame",
+      "t1": 4.4,
+      "t2": 5.6,
+      "label": "_UA_CLEANUP_PHASE 恢复寄存器+执行 RAII",
+      "mono": true,
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "unw",
+      "t": 2.2,
+      "text": "为何要分两阶段？如果全栈无任何 catch 匹配，Phase 1 直接调用 std::terminate()，保留完整原始现场栈供 coredump 排查！",
+      "side": "bottom",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：libcxxabi/src/cxa_exception.cpp:183,279；libunwind/src/UnwindLevel1.c:111；cxa_personality.cpp:641,1025"
+}

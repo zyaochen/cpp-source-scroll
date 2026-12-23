@@ -1,0 +1,60 @@
+{
+  "type": "log_tape",
+  "title": "内部碎片量化：2 的幂伙伴分配（49.6% 废料）vs jemalloc 精细 Size Class（10.4%）",
+  "subtitle": "申请 1,032 B 对象时的向上取整浪费对比（calc/13.py）",
+  "badge": "碎片量化",
+  "panels": [
+    {
+      "label": "(a) 申请 1,032 B（1 KiB + 8 B 头部）时的实际槽位占用",
+      "replicas": [
+        {
+          "label": "2 的幂取整",
+          "role": "浪费 1,016 B",
+          "icon": "warning",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1032,
+              "cmd": "有效 1032B",
+              "state": "ok",
+              "note": "业务荷载"
+            },
+            {
+              "idx": 2,
+              "term": 2048,
+              "cmd": "废料 49.6%",
+              "state": "conflict",
+              "note": "凑满 2048 B"
+            }
+          ]
+        },
+        {
+          "label": "jemalloc 分档",
+          "role": "浪费仅 120 B",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1032,
+              "cmd": "有效 1032B",
+              "state": "ok",
+              "note": "业务荷载"
+            },
+            {
+              "idx": 2,
+              "term": 1152,
+              "cmd": "废料 10.4%",
+              "state": "ok",
+              "note": "1152 B 档位"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/13.py；jemalloc Size Class 几何分档（每倍增切 4 档，最大浪费 ~12.5%）"
+}

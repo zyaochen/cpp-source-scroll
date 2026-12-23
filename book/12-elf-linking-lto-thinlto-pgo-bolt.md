@@ -42,7 +42,9 @@
 - GNU `ld.bfd`（默认单线程）：约 48.0 秒，峰值 RSS 6.4 GiB。作为三十年历史基线，几乎无法利用多核，开发者每次只改一行 `.cpp` 都要枯坐近一分钟。
 - GNU `gold`：约 14.0 秒（提速 3.4 倍），峰值 RSS 3.2 GiB，但上游已基本停止活跃演进。
 - LLVM `lld` [[4]](https://lld.llvm.org/)：约 3.2 秒（提速 15.0 倍），峰值 RSS 仅 2.4 GiB，且与 Clang ThinLTO、`-gsplit-dwarf`、Propeller/BOLT 原生无缝集成，是当今生产 CI 与发布构建的绝对主力。
-- `mold` [[14]](https://github.com/rui314/mold)：由 `lld` 原作者之一主导重写，通过无锁并发哈希表与极致数据并行压至约 1.1 秒（提速 43.6 倍），峰值 RSS 2.8 GiB，非常适合本地开发高频编辑—链接—测试循环（注意开启 ThinLTO 时通常仍优先使用 `lld` 以获得最稳定的 LLVM 插件与缓存集成）。
+- `mold` [[14]](https://github.com/rui314/mold)：由 `lld` 原作者之一主导重写，通过无锁并发哈希表与极致数据并行压至约 1.1 秒（提速 43.6 倍），峰值 RSS 2.8 GiB，非常适合本地开发高频编辑—链接—测试循环（注意开启 ThinLTO 时通常仍优先使用 `lld` 以获得最稳定的 LLVM 插件与缓存集成）。在设计取舍上，`mold` 甚至会把结果文件的 `unlink` 与清理交给后台异步子进程处理、直接以并发 `mmap` 写盘，让开发者在终端敲下 `ninja` 后的感知延迟彻底消失；而 `lld` 则胜在与 LLVM 中端库同源、与 ThinLTO 磁盘缓存、`-fwhole-program-vtables` 全程序去虚化以及 Propeller/BOLT 协同最紧密，因此在工业界形成了「本地开发用 `mold`、CI 发布与 LTO 用 `lld`」的黄金双轨搭档。
+
+值得强调的是，链接速度慢有时并非链接器本身的锅，而是输入 `.o` 里裹挟了海量未拆分的 DWARF 调试信息（见 [CPP-09](./09-clang-frontend-ast-sema-codegen.md)）或未剥离的重复模板节。只要把 `-fuse-ld=lld` 与 `-gsplit-dwarf`（将 900 MiB 级调试字节拆进独立 `.dwo` 文件不经链接器搬运）组合使用，即便是数百万行代码的大型单体仓库，全量链接也能稳稳压进 5 秒以内。
 
 ![四大 Linux ELF 链接器在 200 MiB C++ 二进制上的耗时与内存对比](assets/12-elf-linking-lto-thinlto-pgo-bolt/fig-01.svg)
 *图 12-01：`ld.bfd`、`gold`、`lld` 与 `mold` 在 200 MiB C++ 服务上的链接耗时与峰值 RSS 对比（来源：`calc/12.py`）。*
@@ -100,7 +102,9 @@ BOLT 直接对最终链接好的 ELF 可执行文件动手术（`bolt/lib/Core/B
 
 1. 在构建时多传一个几乎零运行期开销的链接参数 `-Wl,--emit-relocs`，把静态重定位表保留在未裁剪的 ELF 中。
 2. 在线上金丝雀节点用 `perf record -e cycles:u -j any,u` 采集极低开销的 LBR（Last Branch Record）真实跳转轨迹，由 `perf2bolt` 精确映射到机器码基本块粒度（零 IR 映射误差）。
-3. `llvm-bolt` 反汇编控制流图，执行全局热冷基本块拆分（`-split-functions -split-all-cold`）、高频调用链函数紧密重排（`-reorder-functions=cdsort` / `hfsort`）与冗余跳转消除，把全服务 99% 的线上热指令紧密挤压到最前面的寥寥几个 2 MiB HugePage（透明大页 / `hugetlbfs`）里，让 CPU 的 L1 I-Cache、L2 Cache 与 iTLB 命中率瞬间跃升。
+3. `llvm-bolt` 反汇编控制流图，执行全局热冷基本块拆分（`-split-functions -split-all-cold`）、高频调用链函数紧密重排（`-reorder-functions=cdsort` / `hfsort`）与冗余跳转消除，把全服务 99% 的线上热指令紧密挤压到最前面的寥寥几个 2 MiB HugePage（透明大页 / `hugetlbfs`）里，让 CPU 的 L1 I-Cache、L2 Cache 与 iTLB 命中率瞬间跃升。在实际落地时，还会叠加 `-dyno-stats` 输出重写前后的动态指令执行数、无条件跳转消除数与分支跌落率（fall-through rate），并用 `-reorder-blocks=ext-tsp`（Extended Traveling Salesman Problem 基本块重排算法）最大化直线取指命中。对于大型超百 MiB 的单体服务，往往还可以开启 `-lite=1` 轻量模式，仅反汇编并重排命中 LBR 采样的前几千个热点函数，将其余 90% 的冷函数原样保留，从而把 `llvm-bolt` 自身运行耗时从数分钟压降到十几秒，且极大降低触及冷门手写汇编或异常边界的风险。
+
+除了 BOLT，近年来 Google 与 LLVM 上游还联合推出了另一条互补路线——Propeller [[18]](https://github.com/google/llvm-propeller)（配合 Clang `-fbasic-block-sections=list` 与 `lld` 链接期重排）。两者核心思想殊途同归：都是用线上低开销 LBR 硬件分支采样指导基本块级别的冷热拆分与函数聚簇；差异在于 BOLT 在链接之后反汇编重写最终 ELF（能连同无源码的第三方静态库 `.a` 一并重排，但对机器码解析器与重定位元数据高度敏感，如 `#254614`），而 Propeller 则把画像提前反馈给编译后端与 `lld` 链接器，直接以独立基本块 ELF 节形式原生排布，免去了链接后反汇编重写风险，且能无缝叠加 ThinLTO 分布式构建缓存。在工程实践中，如果团队控制全量源码并已运行分布式 Clang + `lld` 管线，Propeller 运维更清爽；若服务包含大量预编译第三方静态库或跨语言对象文件，BOLT 的全覆盖重排往往能再多榨出 1%–3% 的收益。
 
 ![BOLT 链接后二进制优化器如何借 LBR 采样把热基本块打包进 2 MiB 大页](assets/12-elf-linking-lto-thinlto-pgo-bolt/fig-06.svg)
 *图 12-06：线上 LBR 采样经 `perf2bolt` 与 `llvm-bolt` 重排 ELF `.text`、将热指令打包进 2 MiB 大页的执行时序。*

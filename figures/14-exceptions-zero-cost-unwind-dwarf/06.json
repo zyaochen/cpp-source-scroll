@@ -1,0 +1,67 @@
+{
+  "type": "log_tape",
+  "title": "异常安全三大保证与 noexcept 对 std::vector 扩容的决定性开关",
+  "subtitle": "缺少 noexcept 会让容器扩容被迫退化为 O(N) 深拷贝以守护强异常安全保证",
+  "badge": "noexcept 机制",
+  "panels": [
+    {
+      "label": "(a) 三级异常安全保证与 move_if_noexcept 编译器优化联动",
+      "replicas": [
+        {
+          "label": "异常安全阶梯",
+          "role": "强保证依赖 noexcept",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "基本保证",
+              "state": "ok",
+              "note": "无泄漏/有效态"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "强保证",
+              "state": "ok",
+              "note": "失败完整回滚"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "不抛保证",
+              "state": "ok",
+              "note": "noexcept 析构/移动"
+            }
+          ]
+        },
+        {
+          "label": "LLVM IR 收益",
+          "role": "invoke → call",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "无 landingpad",
+              "state": "ok",
+              "note": "删异常控制边"
+            },
+            {
+              "idx": 2,
+              "term": 1,
+              "cmd": "释放内联",
+              "state": "ok",
+              "note": "缩减 LSDA 表"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：CPP-02 std::move_if_noexcept；libcxxabi/src/cxa_exception.cpp"
+}

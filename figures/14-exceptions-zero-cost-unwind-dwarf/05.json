@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "现代 C++ 四种错误处理范式全景对比：异常、std::expected、错误码与 -fno-exceptions",
+  "subtitle": "没有银弹：按错误频率、跨层传播深度与二进制体积约束做理性选型",
+  "badge": "错误处理选型",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "错误传递范式",
+  "columns": [
+    "正常 / 错误路径成本",
+    "工程人机工学与组合性",
+    "最佳适用边界"
+  ],
+  "rows": [
+    {
+      "name": "Itanium C++ 异常",
+      "subtitle": "try / catch + DWARF 表",
+      "badge": "罕见致命错",
+      "tone": "blue",
+      "cells": [
+        "正常 0.8 ns（零分支）；出错 ~3,500 ns + 16% 表体积",
+        "构造函数失败唯一自然通道，自动跨多层调用栈传播",
+        "错误率 < 0.01% 的低频异常（初始化、OOM、深层配置错）"
+      ]
+    },
+    {
+      "name": "std::expected<T, E>",
+      "subtitle": "C++23 值语义和类型",
+      "badge": "高频首选",
+      "tone": "green",
+      "cells": [
+        "正常 ~1.0 ns；出错 ~1.5 ns（1% 错误率快 35.6 倍）",
+        "自带 .and_then/.or_else 单子链，签名强制暴露错误类型",
+        "网络解析、存储 IO、业务校验等 0.1%–50% 可预期失败路径"
+      ]
+    },
+    {
+      "name": "errno / status code",
+      "subtitle": "C 风格整数返回值",
+      "badge": "ABI 边界",
+      "tone": "slate",
+      "cells": [
+        "极低（单寄存器），零异常表膨胀",
+        "易被调用者漏检（需 [[nodiscard]]），占掉返回值槽位",
+        "C FFI 边界、内核接口与极简嵌入式固件"
+      ]
+    },
+    {
+      "name": "-fno-exceptions 模式",
+      "subtitle": "全仓禁抛异常",
+      "badge": "极致瘦身",
+      "tone": "amber",
+      "cells": [
+        "省去 ~16% .eh_frame/LSDA 体积并解放内联与调度",
+        "STL 失败直接 std::abort()，需统一配合 StatusOr/expected",
+        "内核态、高频交易引擎、游戏引擎与移动端极致包体场景"
+      ]
+    }
+  ],
+  "note": "来源：calc/14.py；ISO C++23 std::expected (P0323R12)；Google C++ Style Guide"
+}

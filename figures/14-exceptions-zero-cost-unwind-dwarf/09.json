@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ 异常处理三十年演进：从 SJLJ 到 Itanium 表驱动、std::expected 与静态异常探索",
+  "subtitle": "在「正常路径零成本」与「出错路径可预测低延迟」之间不断寻找新平衡",
+  "badge": "演进路线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "1990s",
+      "title": "SJLJ（setjmp/longjmp）",
+      "problem": "早期编译器缺乏统一栈展开表，只能靠运行期动态挂链",
+      "breakthrough": "实现跨平台栈展开语义",
+      "new_pain": "即使 0% 抛异常，每个 try 块进入退出都要压栈保存寄存器",
+      "tone": "slate"
+    },
+    {
+      "era": "2001–2015",
+      "title": "Itanium ABI 表驱动零开销",
+      "problem": "正常路径频繁保存/恢复上下文无法被系统软件接受",
+      "breakthrough": "用静态 .eh_frame DWARF 表换取正常路径 0 指令开销",
+      "new_pain": "二进制膨胀 +16%、抛错慢 2000+ 倍且并发撞 dl_iterate_phdr 锁",
+      "tone": "blue"
+    },
+    {
+      "era": "2018–2023",
+      "title": "P0709 思潮与 C++23 expected",
+      "problem": "可预期高频错误与罕见异常混用导致大量工程分裂禁用异常",
+      "breakthrough": "Herb Sutter P0709 推动值语义反思；C++23 正式标准化 std::expected",
+      "new_pain": "标准库仍有大量旧 API 抛异常，双轨并存需要清晰架构边界",
+      "tone": "amber"
+    },
+    {
+      "era": "2024–2026",
+      "title": "无锁展开与混合错误处理成熟",
+      "problem": "动态表查找多核争抢与 LTO/BOLT 边界脆弱（#120657/#142987）",
+      "breakthrough": "glibc _dl_find_object 消除全局锁；业界定型「高频 expected + 低频异常」",
+      "new_pain": "静态确定性异常（Herbceptions）仍在标准演进长跑中",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：Itanium C++ ABI；P0709R4 Zero-overhead deterministic exceptions；C++23 P0323R12"
+}

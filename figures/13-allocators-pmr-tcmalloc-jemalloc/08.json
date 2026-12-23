@@ -1,0 +1,91 @@
+{
+  "type": "decision_tree",
+  "title": "C++ 堆分配瓶颈与 RSS 虚高排查决策树",
+  "subtitle": "从全局分配器替换、jeprof/tcmalloc 采样到局部 PMR Arena 分步治本",
+  "badge": "内存诊断",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "perf 火焰图显示 malloc/free 占 CPU > 10% 或多线程锁争抢严重？"
+    },
+    {
+      "id": "o_swap",
+      "kind": "recommend",
+      "label": "先将 glibc ptmalloc2 切换为 tcmalloc 或 jemalloc",
+      "detail": "零业务代码改动，快路径延迟直降 ~3.8 倍并消除 Arena 锁风暴",
+      "tone": "blue"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "是否存在单请求内海量短生命周期小对象（解析树/图/中间容器）？"
+    },
+    {
+      "id": "o_pmr",
+      "kind": "recommend",
+      "label": "局部引入 std::pmr::monotonic_buffer_resource + 栈上初始缓冲",
+      "detail": "分配提速 25 倍且整块释放零外部碎片（注意池先于容器声明）",
+      "tone": "green"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "线上 RSS 持续高于活对象 2 倍以上（外部碎片或页未归还）？"
+    },
+    {
+      "id": "o_frag",
+      "kind": "recommend",
+      "label": "开 jemalloc prof / tcmalloc heap profile，调低 dirty_decay_ms 与隔离长寿对象",
+      "detail": "防止单个长寿小对象把整块 2 MiB HugePage 钉死无法 madvise",
+      "tone": "amber"
+    },
+    {
+      "id": "o_ok",
+      "kind": "recommend",
+      "label": "开启 -fsized-deallocation 并建立常态化 RSS/Fragmentation 监控",
+      "detail": "保持健康分配器水位",
+      "tone": "slate"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_swap",
+      "label": "是（仍在用 glibc）",
+      "tone": "blue"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（已用 tcmalloc/jemalloc）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "o_pmr",
+      "label": "是（请求级短命小对象）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "否",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "o_frag",
+      "label": "是（RSS 虚高）",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "o_ok",
+      "label": "否",
+      "tone": "slate"
+    }
+  ],
+  "note": "来源：calc/13.py；tcmalloc & jemalloc 生产调优指南"
+}

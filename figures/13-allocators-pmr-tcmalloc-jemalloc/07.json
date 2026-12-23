@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "tcmalloc、jemalloc 与 libc++ PMR 的三起真实上游缺陷与演进复盘",
+  "subtitle": "全部来自 google/tcmalloc、jemalloc/jemalloc 与 llvm/llvm-project 公开记录",
+  "badge": "公开事故",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游记录编号",
+  "columns": [
+    "现象与影响",
+    "底层根因机制",
+    "工程防控建议"
+  ],
+  "rows": [
+    {
+      "name": "tcmalloc #2038/#2040",
+      "subtitle": "2026-12 · Per-CPU Slab 扩容",
+      "badge": "缓存元数据膨胀",
+      "tone": "blue",
+      "cells": [
+        "空闲核心或零溢出场景下提前扩容 Per-CPU Slab 并分配元数据",
+        "ShouldResizeSlab 未要求非零溢出且 resize 元数据非按需惰性分配",
+        "定期跟进 tcmalloc 版本并监控 Per-CPU Slab 占用与溢出率"
+      ]
+    },
+    {
+      "name": "jemalloc #1832/#1740",
+      "subtitle": "2020 · Dirty Decay 碎片上升",
+      "badge": "RSS 持续攀升",
+      "tone": "amber",
+      "cells": [
+        "调整 dirty_decay_ms 后或长跑高并发服务 RSS 远高于活对象体积",
+        "多 Arena 下周期性归还过慢、大跨度页被少量长寿小对象钉死（external frag）",
+        "结合 jeprof 采样长寿对象，将短命请求迁至 PMR 临时池并调优 decay"
+      ]
+    },
+    {
+      "name": "LLVM #227072",
+      "subtitle": "2026-09 · libc++ monotonic_buffer",
+      "badge": "悬垂释放 UAF",
+      "tone": "rose",
+      "cells": [
+        "libc++ 自身 monotonic_buffer 基准测试触发 Use-After-Free",
+        "PMR 容器的生命周期反序于上游 memory_resource 导致析构时回访已销毁池",
+        "严格遵守声明顺序：memory_resource 必须在所有使用它的 PMR 容器之前声明"
+      ]
+    }
+  ],
+  "note": "来源：google/tcmalloc#2038/#2040；jemalloc/jemalloc#1832/#1740；llvm/llvm-project#227072"
+}

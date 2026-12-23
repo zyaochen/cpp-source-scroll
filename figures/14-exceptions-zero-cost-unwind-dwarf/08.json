@@ -1,0 +1,91 @@
+{
+  "type": "decision_tree",
+  "title": "C++ 错误处理选型与异常性能排障树",
+  "subtitle": "在异常、std::expected 与 -fno-exceptions 之间做工程量化权衡",
+  "badge": "异常决策",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "该错误在正常线上流量中的发生率是否 > 0.01%（如参数校验/超时/Key 不存在）？"
+    },
+    {
+      "id": "o_exp",
+      "kind": "recommend",
+      "label": "坚决使用 C++23 std::expected<T, E> / std::optional 返回值",
+      "detail": "避免 3,500 ns 展开开销与 32 核 dl_iterate_phdr 全局锁雪崩",
+      "tone": "green"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "项目是否属于内核/嵌入式/极端包体或硬实时零抖动场景？"
+    },
+    {
+      "id": "o_noeh",
+      "kind": "recommend",
+      "label": "全局开启 -fno-exceptions，统一 StatusOr/expected 规范",
+      "detail": "直接回收 ~16% .eh_frame/LSDA 体积并简化控制流",
+      "tone": "amber"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "已用异常的线上服务在流量高峰出现偶发 CPU 尖刺或锁排队？"
+    },
+    {
+      "id": "o_prof",
+      "kind": "recommend",
+      "label": "用 perf 抓取 __cxa_throw 热点，将高频 throw 改为 expected 并升级 glibc 2.35+",
+      "detail": "glibc 2.35+ 引入 _dl_find_object 无锁加速缓解并发争抢",
+      "tone": "rose"
+    },
+    {
+      "id": "o_eh",
+      "kind": "recommend",
+      "label": "保留 C++ 异常用于真正罕见错误，并为移动构造/析构/叶函数补齐 noexcept",
+      "detail": "兼顾构造失败语义与最优内联/容器移动性能",
+      "tone": "blue"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_exp",
+      "label": "是（可预期高频失败）",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（真正罕见异常）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_noeh",
+      "label": "是（禁异常约束）",
+      "tone": "amber"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "否（通用服务端）",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "o_prof",
+      "label": "是（存在 throw 热点）",
+      "tone": "rose"
+    },
+    {
+      "from": "q3",
+      "to": "o_eh",
+      "label": "否（健康低频）",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：calc/14.py；ISO C++23 std::expected；glibc _dl_find_object"
+}

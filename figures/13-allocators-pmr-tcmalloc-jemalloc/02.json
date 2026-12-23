@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "C++17 PMR 多态内存资源分层架构：栈缓冲 → monotonic_buffer → 上游兜底",
+  "subtitle": "libcxx/src/memory_resource.cpp 通过虚基类 memory_resource 统一容器类型签名",
+  "badge": "PMR 分层",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "vec",
+      "label": "pmr::vector/map",
+      "role": "统一容器类型",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "mono",
+      "label": "monotonic_buffer",
+      "role": "O(1) Bump 指针",
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "pool",
+      "label": "unsync_pool",
+      "role": "分档空闲链表",
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "up",
+      "label": "new_delete_res",
+      "role": "全局上游堆",
+      "tone": "amber",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "mono",
+      "t": 2.2,
+      "kind": "dot",
+      "label": "命中 4 KiB 栈上 buffer：0 次 malloc",
+      "tone": "green"
+    },
+    {
+      "node": "mono",
+      "t": 5.2,
+      "kind": "dot",
+      "label": "请求结束析构：整块瞬间回收",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "vec",
+      "to": "mono",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "allocate(32, 8)",
+      "mono": true,
+      "tone": "slate"
+    },
+    {
+      "from": "mono",
+      "to": "up",
+      "t1": 2.6,
+      "t2": 3.6,
+      "label": "仅溢出时倍增申请大块 Chunk",
+      "mono": false,
+      "tone": "amber"
+    },
+    {
+      "from": "vec",
+      "to": "pool",
+      "t1": 3.8,
+      "t2": 4.6,
+      "label": "长生命周期节点复用分档槽",
+      "mono": false,
+      "tone": "blue"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "mono",
+      "t": 2.2,
+      "text": "pmr::polymorphic_allocator<T> 将分配器从模板类型擦除为虚指针，代价仅每次扩容/节点分配多 1 次虚调用。",
+      "side": "bottom",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：libcxx/src/memory_resource.cpp:35-128；ISO C++17 <memory_resource>"
+}
