@@ -1,0 +1,54 @@
+{
+  "type": "matrix_diff",
+  "title": "经典 ADL 定制点（using std::swap）与 C++20 Niebloid 机制对照",
+  "subtitle": "C++20 std::ranges 通过函数对象（CPO / Niebloid）彻底封死意外 ADL 劫持",
+  "badge": "定制点对照",
+  "width": 1160,
+  "name_col_width": 200,
+  "name_col_title": "定制点机制",
+  "columns": [
+    "触发方式",
+    "意外 ADL 风险",
+    "工具链典型问题",
+    "适用场景"
+  ],
+  "rows": [
+    {
+      "name": "经典 ADL two-step",
+      "subtitle": "using std::swap; swap(a,b);",
+      "badge": "易漏写",
+      "tone": "amber",
+      "cells": [
+        "函数调用触发非限定 ADL",
+        "极高：用户命名空间同名模板易劫持",
+        "libc++ vector 内部曾因 ADL swap 暴露隐患（#248643）",
+        "兼容 C++98–17 老定制接口"
+      ]
+    },
+    {
+      "name": "Hidden Friend 运算符",
+      "subtitle": "friend bool operator==(T,T)",
+      "badge": "低污染",
+      "tone": "green",
+      "cells": [
+        "仅当参数含类 T 时经 ADL 唤醒",
+        "低：不进入普通名称查找作用域",
+        "报错集缩小百倍，编译显著提速",
+        "所有值类型运算符与定制 swap"
+      ]
+    },
+    {
+      "name": "C++20 Niebloid / CPO",
+      "subtitle": "inline constexpr __fn swap{};",
+      "badge": "禁外部 ADL",
+      "tone": "blue",
+      "cells": [
+        "函数对象调用（变量不触发外部 ADL）",
+        "零外部劫持：内部按序受控分发",
+        "支持显式约束校验返回类型与 noexcept",
+        "std::ranges 与现代库定制点首选"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#248643；ISO C++20 [customization.point.object]"
+}

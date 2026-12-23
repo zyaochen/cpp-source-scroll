@@ -1,0 +1,73 @@
+{
+  "type": "log_tape",
+  "title": "约束规范化（Normalization）把 Concept 递归拆解为原子约束的合取/析取树",
+  "subtitle": "SemaConcept.cpp:2571 IsAtLeastAsConstrained 仅认「同一源码位置的同一原子表达式」才成立包含关系",
+  "badge": "规范化剖析",
+  "panels": [
+    {
+      "label": "(a) 复用命名 Concept（原子来源一致 → Subsumption 成立！）",
+      "replicas": [
+        {
+          "label": "Shared Atom",
+          "role": "B subsumes A",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "concept A=...",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "B = A && C",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "原子ID相同→胜出",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) 复制粘贴等价布尔表达式（原子来源不同 → 报二义性！）",
+      "replicas": [
+        {
+          "label": "Dup Expr",
+          "role": "无包含关系",
+          "icon": "server",
+          "tone": "rose",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "f1: sz==4",
+              "state": "conflict"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "f2: sz==4&&p",
+              "state": "conflict"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "原子ID不同→歧义",
+              "state": "conflict"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "包含关系不靠代数等价推导（SAT 不可判定），只按规范化后「原子表达式 AST 节点指针 + 参数映射」逐项比对"
+}

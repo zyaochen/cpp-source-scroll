@@ -1,0 +1,54 @@
+{
+  "type": "matrix_diff",
+  "title": "SFINAE enable_if 与 C++20 Concepts 在 AST 负载、短路与诊断上的代差",
+  "subtitle": "10,000 次调用 × 50 个重载实算：Concepts 免去百万级瞬态辅助类模板实例化（calc/06.py）",
+  "badge": "代差对照",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "约束机制",
+  "columns": [
+    "1 万次调用 × 50 重载 AST 开销",
+    "逻辑求值与短路行为",
+    "重载偏序消歧能力",
+    "失败诊断可读性"
+  ],
+  "rows": [
+    {
+      "name": "传统 SFINAE enable_if",
+      "subtitle": "利用替换失败静默剔除",
+      "badge": "~200 万节点",
+      "tone": "rose",
+      "cells": [
+        "~2,000,000 次瞬态辅助类实例化",
+        "无短路：std::conjunction 前全量求值",
+        "无自动偏序，必须手工加 !Cond 互斥",
+        "打印所有 50 个候选替换失败（百行噪声）"
+      ]
+    },
+    {
+      "name": "C++20 Concepts + requires",
+      "subtitle": "SemaConcept 原子约束缓存",
+      "badge": "~20 万评估",
+      "tone": "green",
+      "cells": [
+        "~200,000 次缓存化约束评估（~10x 瘦身）",
+        "&& / || 严格左到右短路求值",
+        "自动按原子约束包含关系（Subsumption）排序",
+        "精准指出第 1 条未满足的原子表达式"
+      ]
+    },
+    {
+      "name": "static_assert（函数体内）",
+      "subtitle": "硬错误而非软约束",
+      "badge": "不参与重载",
+      "tone": "amber",
+      "cells": [
+        "仅对最终选中的单一特化触发",
+        "不退出重载集，直接终止编译",
+        "无法用于区分多个重载版本",
+        "自定义中文/英文业务报错最清晰"
+      ]
+    }
+  ],
+  "note": "来源：calc/06.py；clang/lib/Sema/SemaConcept.cpp:1202 CheckConstraintSatisfaction"
+}

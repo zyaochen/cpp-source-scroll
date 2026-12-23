@@ -1,0 +1,102 @@
+{
+  "type": "spacetime",
+  "title": "Clang SemaConcept 约束满足检查与满意度缓存（Satisfaction Cache）时序",
+  "subtitle": "同一规范化原子约束与同一模板实参组合命中哈希缓存后直接返回 bool，避免重复推导",
+  "badge": "缓存求值时序",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "ovl",
+      "label": "SemaOverload",
+      "role": "候选可行性过滤",
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "norm",
+      "label": "ConstraintNorm",
+      "role": "按需懒规范化",
+      "tone": "amber",
+      "icon": "crown"
+    },
+    {
+      "id": "cache",
+      "label": "SatisfactionCache",
+      "role": "原子ID+实参哈希",
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "eval",
+      "label": "ExprConstant",
+      "role": "求值 bool 常量",
+      "tone": "slate",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "cache",
+      "t": 2.8,
+      "kind": "dot",
+      "label": "缓存未命中 → 代入求值并回填",
+      "tone": "amber"
+    },
+    {
+      "node": "cache",
+      "t": 5.4,
+      "kind": "dot",
+      "label": "后续候选同原子 → O(1) 缓存命中",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "ovl",
+      "to": "norm",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "CheckConstraintSatisfaction(cand1)",
+      "mono": true,
+      "tone": "blue"
+    },
+    {
+      "from": "norm",
+      "to": "cache",
+      "t1": 1.8,
+      "t2": 2.6,
+      "label": "查 (AtomicExpr*, MLTAL)",
+      "mono": true,
+      "tone": "amber"
+    },
+    {
+      "from": "cache",
+      "to": "eval",
+      "t1": 3.0,
+      "t2": 4.0,
+      "label": "Miss: 替换实参并求值",
+      "mono": true,
+      "tone": "slate"
+    },
+    {
+      "from": "ovl",
+      "to": "cache",
+      "t1": 4.4,
+      "t2": 5.2,
+      "label": "cand2 复用同 Concept → Hit!",
+      "mono": true,
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "cache",
+      "t": 5.6,
+      "text": "拆分为细粒度、高复用的命名 Concept 既能触发 Subsumption 偏序，又能大幅提升 SatisfactionCache 命中率。",
+      "side": "bottom",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：clang/lib/Sema/SemaConcept.cpp:1202-1350；gcc/cp/constraint.cc"
+}

@@ -1,0 +1,67 @@
+{
+  "type": "decision_tree",
+  "title": "ADL 关联命名空间查找与 Hidden Friend 隔离决策树",
+  "subtitle": "把运算符与自定义 swap 放进类内隐藏友元，可将 120 个全局候选压缩到精确 1 个",
+  "badge": "ADL 决策树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "调用表达式是否为非限定函数名 f(x)（无 ns::、无 obj.、无括号 (f)(x)）？"
+    },
+    {
+      "id": "o_noadl",
+      "kind": "recommend",
+      "label": "关闭 ADL（仅走常规限定/类成员查找）",
+      "detail": "限定调用 std::swap(a,b) 或 (swap)(a,b) 跳过关联命名空间，防 ADL 劫持（#248643）",
+      "tone": "blue"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "关联自定义点（如 operator== / swap）声明为类内 Hidden Friend 还是命名空间自由函数？"
+    },
+    {
+      "id": "o_hf",
+      "kind": "recommend",
+      "label": "类内 Hidden Friend（仅 ADL 可见，1 个候选）",
+      "detail": "不污染普通查找，把 operator<< 候选集从 120 个降到 1 个，显著缩短编译报错",
+      "tone": "green"
+    },
+    {
+      "id": "o_ns",
+      "kind": "recommend",
+      "label": "命名空间自由函数（所有普通查找与隐式转换均可见）",
+      "detail": "易在模板实参递归展开时触发 ADL 深度膨胀甚至栈溢出（LLVM #242618）",
+      "tone": "rose"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_noadl",
+      "label": "否（限定或括起）",
+      "tone": "blue"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是（触发 ADL）",
+      "tone": "amber"
+    },
+    {
+      "from": "q2",
+      "to": "o_hf",
+      "label": "Hidden Friend（推荐）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "o_ns",
+      "label": "命名空间自由函数",
+      "tone": "rose"
+    }
+  ],
+  "note": "来源：SemaLookup.cpp:3316 FindAssociatedClassesAndNamespaces；LLVM #242618 / #248643"
+}

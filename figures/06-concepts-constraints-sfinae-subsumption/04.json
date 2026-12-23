@@ -1,0 +1,67 @@
+{
+  "type": "decision_tree",
+  "title": "requires 子句与 requires 表达式四类需求裁决树（不要写反 requires requires）",
+  "subtitle": "简单需求、类型需求、复合需求（noexcept + 返回约束）与嵌套需求各司其职",
+  "badge": "requires 语法树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "要表达「布尔编译期常量条件」还是「检查某语法表达式/类型是否合法」？"
+    },
+    {
+      "id": "o_clause",
+      "kind": "recommend",
+      "label": "单 requires 子句：requires Integral<T> && (sizeof(T) >= 4)",
+      "detail": "直接接编译期 bool 约束表达式；写错 requires { is_integral_v<T>; } 只查语法合法恒为 true！",
+      "tone": "green"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "在 requires 表达式内，是否还要校验返回值满足某 Concept 或标 noexcept？"
+    },
+    {
+      "id": "o_comp",
+      "kind": "recommend",
+      "label": "复合需求：{ expr } noexcept -> std::same_as<int>;",
+      "detail": "注意箭头后接的是 Concept（把 decltype((expr)) 作为首参），绝不能直接写具体类型 int",
+      "tone": "blue"
+    },
+    {
+      "id": "o_nested",
+      "kind": "recommend",
+      "label": "嵌套需求：requires sizeof(T) == 8;（真正求值 bool）",
+      "detail": "在 requires 块内部想检查布尔值为 true 而非语法合法，必须再加前缀 requires",
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_clause",
+      "label": "布尔常量/Concept 组合",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "语法/接口鸭子类型检查",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_comp",
+      "label": "需校验返回约束 / noexcept",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_nested",
+      "label": "块内嵌入布尔真值断言",
+      "tone": "amber"
+    }
+  ],
+  "note": "高频致命笔误：concept Bad = requires { std::is_integral_v<T>; }; 对任何类型都恒为 true，漏了内层 requires！"
+}

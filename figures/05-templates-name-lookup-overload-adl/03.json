@@ -1,0 +1,91 @@
+{
+  "type": "log_tape",
+  "title": "重载决议四步漏斗：名称查找 → 模板推导 → 可行性裁剪 → 最优转换排序",
+  "subtitle": "SemaOverload.cpp 按严格偏序比较隐式转换序列：精确匹配 > 提升 > 标准转换 > 用户定义 > 省略号",
+  "badge": "重载决议漏斗",
+  "panels": [
+    {
+      "label": "(a) Clang SemaOverload.cpp 候选集筛选流水线",
+      "replicas": [
+        {
+          "label": "Overload Pipe",
+          "role": "4 阶段裁剪",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "名称+ADL收集",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "模板实参推导",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "SFINAE/约束裁剪",
+              "state": "pending"
+            },
+            {
+              "idx": 4,
+              "term": 4,
+              "cmd": "转换序列排序",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) 隐式转换序列优先级（高 → 低）",
+      "replicas": [
+        {
+          "label": "ICS 排序",
+          "role": "平局报二义性",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 5,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "精确匹配",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "整型/浮点提升",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "标准转换",
+              "state": "pending"
+            },
+            {
+              "idx": 4,
+              "term": 4,
+              "cmd": "用户定义转换",
+              "state": "pending"
+            },
+            {
+              "idx": 5,
+              "term": 5,
+              "cmd": "省略号 ...",
+              "state": "conflict"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "转发引用模板 template<class T> f(T&&) 对非常量左值精确匹配，常意外抢走非 const 拷贝构造！"
+}

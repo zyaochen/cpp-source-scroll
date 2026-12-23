@@ -1,0 +1,81 @@
+{
+  "type": "state_machine",
+  "title": "SFINAE 软失败 vs 立即上下文外硬错误：一墙之隔决定编译生死",
+  "subtitle": "只有发生在函数签名/模板形参「立即上下文」中的替换失败才静默剔除，波及类体定义即硬错误",
+  "badge": "SFINAE 边界",
+  "row_height": 170,
+  "states": [
+    {
+      "id": "cand",
+      "label": "模板重载候选",
+      "sub": "开始替换实参 T",
+      "row": 0,
+      "col": 0,
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "imm",
+      "label": "立即上下文 (Immediate)",
+      "sub": "返回类型/形参/enable_if 表达式",
+      "row": 0,
+      "col": 1,
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "sfinae",
+      "label": "静默剔除 (SFINAE)",
+      "sub": "继续尝试下一个候选重载",
+      "row": 1,
+      "col": 1,
+      "tone": "amber",
+      "icon": "crown"
+    },
+    {
+      "id": "hard",
+      "label": "硬编译错误 (Hard Error)",
+      "sub": "触发非立即上下文类定义/函数体实例化",
+      "row": 1,
+      "col": 0,
+      "tone": "rose",
+      "icon": "bolt"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "cand",
+      "to": "imm",
+      "label": "替换函数签名",
+      "tone": "blue",
+      "curve": -12
+    },
+    {
+      "from": "imm",
+      "to": "sfinae",
+      "label": "类型不合法（如 int::type）",
+      "tone": "amber",
+      "curve": 0
+    },
+    {
+      "from": "imm",
+      "to": "hard",
+      "label": "隐式实例化某类模板体内部失败",
+      "tone": "rose",
+      "curve": 12
+    },
+    {
+      "from": "cand",
+      "to": "hard",
+      "label": "私有成员访问检查失败（部分旧规则）",
+      "tone": "rose",
+      "curve": -12
+    }
+  ],
+  "guards_title": "SFINAE 常见翻车点",
+  "guards": [
+    "在返回类型里写 sizeof(Helper<T>) 会强制实例化 Helper<T> 类体，类体内的非法代码属于非立即上下文直接硬报错",
+    "表达式 SFINAE 中使用 decltype(a + b) 时若引发隐式构造函数体实例化，同样脱离立即上下文"
+  ],
+  "note": "来源：ISO C++ [temp.deduct.general]；clang/lib/Sema/SemaTemplateDeduction.cpp"
+}

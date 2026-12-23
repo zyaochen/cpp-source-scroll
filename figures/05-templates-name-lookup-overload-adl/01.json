@@ -1,0 +1,102 @@
+{
+  "type": "spacetime",
+  "title": "模板两阶段查找把非依赖名锁死在定义点，把依赖名推迟到实例化点",
+  "subtitle": "Phase 1 解析模板定义即绑定非依赖名与基类非依赖查找；Phase 2 在 POI 仅对非限定依赖调用追加 ADL",
+  "badge": "两阶段查找时序",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "def",
+      "label": "模板定义点 (POD)",
+      "role": "SemaTemplate.cpp",
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "ast",
+      "label": "依赖 AST 模板树",
+      "role": "未求值 DependentExpr",
+      "tone": "amber",
+      "icon": "crown"
+    },
+    {
+      "id": "poi",
+      "label": "实例化点 (POI)",
+      "role": "PerformPendingInst",
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "adl",
+      "label": "ADL 关联命名空间",
+      "role": "SemaLookup.cpp:3316",
+      "tone": "purple",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "def",
+      "t": 1.0,
+      "kind": "dot",
+      "label": "Phase 1: 绑定非依赖名 f(1)",
+      "tone": "blue"
+    },
+    {
+      "node": "poi",
+      "t": 4.2,
+      "kind": "dot",
+      "label": "Phase 2: 替换实参 T 并重载决议",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "def",
+      "to": "ast",
+      "t1": 1.4,
+      "t2": 2.4,
+      "label": "保留依赖名 g(t) 与未绑定基类",
+      "mono": true,
+      "tone": "amber"
+    },
+    {
+      "from": "ast",
+      "to": "poi",
+      "t1": 2.6,
+      "t2": 3.8,
+      "label": "TreeTransform 替换模板参数 T",
+      "mono": true,
+      "tone": "green"
+    },
+    {
+      "from": "poi",
+      "to": "adl",
+      "t1": 4.4,
+      "t2": 5.4,
+      "label": "仅对非限定依赖调用跑 ADL",
+      "mono": true,
+      "tone": "purple"
+    },
+    {
+      "from": "adl",
+      "to": "poi",
+      "t1": 5.6,
+      "t2": 6.4,
+      "label": "返回关联类/命名空间候选集",
+      "mono": true,
+      "tone": "blue"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "def",
+      "t": 1.8,
+      "text": "模板派生类继承依赖基类 Base<T> 时，Phase 1 不查依赖基类，裸写 base_member 会直接报错，须写 this->base_member。",
+      "side": "bottom",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：clang/lib/Sema/SemaLookup.cpp:3316；SemaTemplateInstantiateDecl.cpp:5590,7256"
+}

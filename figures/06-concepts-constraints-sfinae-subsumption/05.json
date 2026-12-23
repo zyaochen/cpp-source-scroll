@@ -1,0 +1,59 @@
+{
+  "type": "log_tape",
+  "title": "嵌套析取约束在 DNF 展开下呈 2^k 指数爆炸（LLVM #248700 实测每 10 原子涨 20 倍）",
+  "subtitle": "把 (A1||B1) && (A2||B2) && ... && (Ak||Bk) 转为析取范式（DNF）时子句数达 2^k（calc/06.py）",
+  "badge": "指数爆炸曲线",
+  "panels": [
+    {
+      "label": "(a) k 个二元析取项合取对应的 DNF 子句规模（2^k）",
+      "replicas": [
+        {
+          "label": "DNF Clauses",
+          "role": "2^k 指数攀升",
+          "icon": "server",
+          "tone": "rose",
+          "commit_idx": 6,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 4,
+              "cmd": "k=4 → 16",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "k=8 → 256",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 10,
+              "cmd": "k=10 → 1,024",
+              "state": "pending"
+            },
+            {
+              "idx": 4,
+              "term": 12,
+              "cmd": "k=12 → 4,096",
+              "state": "pending"
+            },
+            {
+              "idx": 5,
+              "term": 16,
+              "cmd": "k=16 → 65,536",
+              "state": "conflict"
+            },
+            {
+              "idx": 6,
+              "term": 20,
+              "cmd": "k=20 → 104万",
+              "state": "conflict"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/06.py；LLVM #248700（Clang 21+ 嵌套析取包含排序每增 10 原子耗时涨 ~20 倍）与 #249675"
+}

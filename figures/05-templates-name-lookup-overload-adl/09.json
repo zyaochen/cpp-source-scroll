@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ 模板与名称查找演进：从 C++98 递归元编程到 C++20 Niebloid 与变参折叠",
+  "subtitle": "一步步收敛名称查找爆炸、消除递归实例化深度并治理头文件代码膨胀",
+  "badge": "演进主线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "C++98 / 03",
+      "title": "两阶段查找与 ADL 确立",
+      "problem": "泛型算法需要按实参类型自动发现运算符与 swap，同时防止模板定义被后续声明篡改",
+      "breakthrough": "确立 Phase 1/2 两阶段查找与 Koenig 查找（ADL）",
+      "new_pain": "递归模板元编程编译极慢，ADL 频频污染全局重载集且报错长达数千行",
+      "tone": "slate"
+    },
+    {
+      "era": "C++11 / 14",
+      "title": "变参模板、extern template 与别名模板",
+      "problem": "固定参数重载与海量跨 TU 重复 COMDAT 实例化拖垮大仓构建",
+      "breakthrough": "引入变参模板 Args... 与 extern template 抑制跨 TU 重复代码发射",
+      "new_pain": "变参展开仍需手写递归特化，SFINAE 写法晦涩",
+      "tone": "blue"
+    },
+    {
+      "era": "C++17",
+      "title": "if constexpr、折叠表达式与 CTAD",
+      "problem": "标签分发与递归展开产生海量垃圾 AST 节点",
+      "breakthrough": "编译期分支丢弃未选路径，折叠表达式 (args + ...) 单行取代递归",
+      "new_pain": "传统定制点仍暴露在外部 ADL 劫持风险下",
+      "tone": "green"
+    },
+    {
+      "era": "C++20 / 23 / 26",
+      "title": "Niebloid / CPO、显式模板 lambda 与包索引",
+      "problem": "标准库算法需要防 ADL 劫持且支持更清晰的模板实参操控",
+      "breakthrough": "ranges 全面采用 Niebloid 对象，C++26 引入 Packs...[I] 零递归索引",
+      "new_pain": "ADL 与模块/模板成员交互的角落缺陷仍在持续收口（#255045）",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：ISO C++98–26；Clang 23.1.8 & GCC 16.2.0 源码演进"
+}

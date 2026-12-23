@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "泛型约束二十年演进：从 C++0x 概念折戟到 C++20 Concepts 与诊断收敛",
+  "subtitle": "在「检查定义体」与「轻量接口约束」之间反复拉锯后的最终工程收敛",
+  "badge": "演进主线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "C++98–11",
+      "title": "SFINAE enable_if 与 C++0x Concepts 落选",
+      "problem": "模板误用报错动辄数百行，C++0x 完整 Concept Maps 过于沉重未能进 C++11",
+      "breakthrough": "工程界广泛用 enable_if + void_t 凑出软约束能力",
+      "new_pain": "语法极度晦涩、无短路且迫使编译器实例化海量瞬态辅助类",
+      "tone": "slate"
+    },
+    {
+      "era": "C++17",
+      "title": "if constexpr 与 std::void_t 标准化",
+      "problem": "单函数内多分支分派被迫拆成一堆标签分发重载",
+      "breakthrough": "if constexpr 一步替代多数函数内 SFINAE，void_t 统一探测惯用法",
+      "new_pain": "类偏特化与跨库重载集依然缺乏清晰可读的约束语法",
+      "tone": "blue"
+    },
+    {
+      "era": "C++20",
+      "title": "Concepts Lite（concept / requires / Subsumption）",
+      "problem": "需要一种轻量、零运行期开销、支持重载偏序的语言级约束系统",
+      "breakthrough": "确立原子约束规范化、短路求值、约束包含偏序与缩略函数模板",
+      "new_pain": "仍不校验模板定义体是否越界使用未声明接口；复杂 || 嵌套触发编译耗时炸弹",
+      "tone": "green"
+    },
+    {
+      "era": "C++23 / 26",
+      "title": "约束算法优化与跨编译器对齐",
+      "problem": "Clang/GCC 在复杂参数映射与嵌套析取包含上暴露性能与语义分叉",
+      "breakthrough": "LLVM 23 持续优化线性包含判定（#249675）并修复 cv 映射对齐（#250036）",
+      "new_pain": "大型概念体系仍需工程自律：扁平化布尔特征、慎用多层析取",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：ISO C++20 P0734R0；Clang 23.1.8 SemaConcept.cpp & GCC 16.2.0 constraint.cc"
+}

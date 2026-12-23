@@ -1,0 +1,54 @@
+{
+  "type": "matrix_diff",
+  "title": "500 个编译单元隐式实例化膨胀 vs extern template 量化对账",
+  "subtitle": "20 个重型模板特化（均 18 KiB 代码 + 140 KiB DWARF）：链接器默默丢弃 99.8% 重复产物（calc/05.py）",
+  "badge": "编译膨胀实算",
+  "width": 1160,
+  "name_col_width": 200,
+  "name_col_title": "实例化治理策略",
+  "columns": [
+    ".o 累计代码体积",
+    ".o 累计 DWARF 体积",
+    "链接器去重浪费比",
+    "落地改造成本"
+  ],
+  "rows": [
+    {
+      "name": "默认隐式实例化",
+      "subtitle": "500 个 TU 各自全量发射",
+      "badge": "99.8% 丢弃",
+      "tone": "rose",
+      "cells": [
+        "175.8 MiB COMDAT .text",
+        "1,367.2 MiB 调试信息",
+        "499/500 份重复工作全被链接器丢弃",
+        "零改造，大仓编译内存与磁盘双爆"
+      ]
+    },
+    {
+      "name": "extern template 声明",
+      "subtitle": "单 .cpp 显式实例化一次",
+      "badge": "500x 削减",
+      "tone": "green",
+      "cells": [
+        "0.35 MiB .text",
+        "2.73 MiB DWARF",
+        "0% 重复发射，全仓只编一次",
+        "高频类型（如 string/vector/日志格式器）立竿见影"
+      ]
+    },
+    {
+      "name": "类型擦除核心拆分",
+      "subtitle": "4×3×2×30 组合压至 39 单元",
+      "badge": "18.5x 缩减",
+      "tone": "blue",
+      "cells": [
+        "仅薄模板转发层，核心非模板",
+        "核心 .text/.debug 大幅瘦身",
+        "彻底根除笛卡尔积代码膨胀与 I-Cache 污染",
+        "需把不依赖 T 的底层逻辑抽入 .cpp"
+      ]
+    }
+  ],
+  "note": "来源：calc/05.py；clang -ftime-trace 模板实例化火焰图分析"
+}

@@ -1,0 +1,81 @@
+{
+  "type": "state_machine",
+  "title": "类模板惰性成员实例化状态机：未调用的成员函数永不进入代码生成",
+  "subtitle": "成员函数仅在 ODR-used 时推入 PendingInstantiations 队列，直到 TU 末尾统一展开",
+  "badge": "实例化状态机",
+  "row_height": 170,
+  "states": [
+    {
+      "id": "decl",
+      "label": "类模板声明",
+      "sub": "仅校验非依赖语法",
+      "row": 0,
+      "col": 0,
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "cls",
+      "label": "类定义隐式实例化",
+      "sub": "仅实例化字段与成员声明（不实例化函数体）",
+      "row": 0,
+      "col": 1,
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "pending",
+      "label": "PendingInstantiations",
+      "sub": "某成员被 ODR-used 推入队列",
+      "row": 1,
+      "col": 1,
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "emit",
+      "label": "COMDAT 弱符号发射",
+      "sub": "TU 末尾生成 IR，交链接器去重",
+      "row": 1,
+      "col": 0,
+      "tone": "green",
+      "icon": "server"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "decl",
+      "to": "cls",
+      "label": "需要完整类型 sizeof(Vec<T>)",
+      "tone": "blue",
+      "curve": -12
+    },
+    {
+      "from": "cls",
+      "to": "pending",
+      "label": "调用 v.sort() 或取地址",
+      "tone": "amber",
+      "curve": 0
+    },
+    {
+      "from": "pending",
+      "to": "emit",
+      "label": "PerformPendingInstantiations()",
+      "tone": "green",
+      "curve": 12
+    },
+    {
+      "from": "cls",
+      "to": "emit",
+      "label": "显式实例化 template class Vec<int>;（全成员强制展开）",
+      "tone": "rose",
+      "curve": -12
+    }
+  ],
+  "guards_title": "实例化与 ODR 关键边界",
+  "guards": [
+    "显式实例化定义 template class C<T> 会一次性实例化所有成员函数，即使其中某个成员对 T 并不合法",
+    "两个 TU 对同一模板特化看到不同宏或不同 ADL 可见函数，构成 IFNDR（免诊断违背 ODR），链接器随机挑一份静默埋雷"
+  ],
+  "note": "来源：SemaTemplateInstantiateDecl.cpp:5590,7256；ISO C++ [temp.inst]"
+}

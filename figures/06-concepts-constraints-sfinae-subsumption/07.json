@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "Clang 23.x 与 GCC 16 围绕约束包含的三起真实上游事故复盘",
+  "subtitle": "全部锚定真实 LLVM Issue（#248700、#249675、#250036 / #75404）",
+  "badge": "真实缺陷对照",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游真实缺陷",
+  "columns": [
+    "现象与影响",
+    "源码根因",
+    "工程护栏"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #248700 (2026-12)",
+      "subtitle": "嵌套析取包含 20x/10 原子暴涨",
+      "badge": "编译超时",
+      "tone": "rose",
+      "cells": [
+        "含多层 || 的 Concept 重载排序编译耗时指数膨胀",
+        "规范化后 DNF/CNF 分支在 Clang 21+ 反复展开比对",
+        "把多路 || 压平为单一 type_trait 布尔常量，避免层层嵌套 ||"
+      ]
+    },
+    {
+      "name": "LLVM #249675 (2026-12)",
+      "subtitle": "包含检查二次方插入开销",
+      "badge": "O(N^2) 热点",
+      "tone": "amber",
+      "cells": [
+        "大规模约束集合合并时出现 O(N^2) 容器插入退化",
+        "SemaConcept 原子集查重使用线性扫描插入",
+        "升级修复版本并控制单重载集约束重载数（≤ 20）"
+      ]
+    },
+    {
+      "name": "LLVM #250036 & #75404",
+      "subtitle": "Clang 与 GCC 包含判定分叉",
+      "badge": "跨编译器裂痕",
+      "tone": "blue",
+      "cells": [
+        "同一套带 cv 限定或别名模板的重载在 GCC 通过、Clang 报二义性",
+        "Clang 对参数映射顶层 cv-qualifier 处理与 GCC constraint.cc 不一致",
+        "双编译器 CI 门禁；必要时用更清晰的标签分派消除脆弱偏序"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#248700、#249675、#250036、#75404"
+}

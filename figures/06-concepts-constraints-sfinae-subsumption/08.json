@@ -1,0 +1,67 @@
+{
+  "type": "decision_tree",
+  "title": "泛型约束工程选型树：Concepts、if constexpr 与 static_assert 如何分工",
+  "subtitle": "避免滥用复杂 || 约束链把编译速度拖垮，用最轻量手段守住接口契约",
+  "badge": "约束选型树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "是否需要基于类型能力在多个同名函数重载或类特化间自动分派？"
+    },
+    {
+      "id": "o_sa",
+      "kind": "recommend",
+      "label": "仅需入口拦截 → 单 Concept 或函数体内 static_assert",
+      "detail": "单实现模板无需复杂偏序，简洁且编译最快",
+      "tone": "blue"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "不同分支的接口签名是否完全相同、仅内部实现不同？"
+    },
+    {
+      "id": "o_ifce",
+      "kind": "recommend",
+      "label": "函数体内 if constexpr (Concept<T>)",
+      "detail": "彻底跳过重载决议与包含排序（0 次 Subsumption），避免 #248700 指数膨胀",
+      "tone": "green"
+    },
+    {
+      "id": "o_conc",
+      "kind": "recommend",
+      "label": "多重载 + 严格单调叠加命名 Concept（A → A && B）",
+      "detail": "通过复用公共命名 Concept 触发精确 Subsumption，杜绝复制粘贴布尔表达式",
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_sa",
+      "label": "否（单一实现）",
+      "tone": "blue"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是（需要多路分派）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_ifce",
+      "label": "是（签名相同，强烈推荐）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "o_conc",
+      "label": "否（类偏特化 / 不同签名）",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：SemaConcept.cpp；LLVM #248700 工程治理经验"
+}

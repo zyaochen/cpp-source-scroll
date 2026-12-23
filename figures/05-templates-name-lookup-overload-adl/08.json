@@ -1,0 +1,67 @@
+{
+  "type": "decision_tree",
+  "title": "大型工程治理模板编译膨胀与符号冲突的四步决策树",
+  "subtitle": "按实例化热点分布（-ftime-trace）选择 extern template、类型擦除核心或编译期裁剪",
+  "badge": "治理决策树",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "clang -ftime-trace 是否显示少数固定实参特化（如 <int>/<string>）在数百 TU 重复实例化？"
+    },
+    {
+      "id": "o_ext",
+      "kind": "recommend",
+      "label": "头文件加 extern template + 单独 .cpp 显式实例化",
+      "detail": "立刻把 500 份重复 COMDAT 压到 1 份，兼顾零运行期开销",
+      "tone": "green"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "是否属于多维度正交参数（格式×压缩×类型）导致的笛卡尔积代码爆炸？"
+    },
+    {
+      "id": "o_erase",
+      "kind": "recommend",
+      "label": "提取非模板核心类（如 void* + size_t）+ 薄模板外壳",
+      "detail": "720 份重型实现压成 39 个基础单元，顺带挽救 I-Cache 命中率",
+      "tone": "blue"
+    },
+    {
+      "id": "o_ifce",
+      "kind": "recommend",
+      "label": "用 if constexpr + 折叠表达式替代递归模板实例化",
+      "detail": "把 O(N) 层递归结构体实例化压为单层零递归展开",
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_ext",
+      "label": "是（热点固定类型）",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（类型极其分散）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_erase",
+      "label": "是（多维组合爆炸）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_ifce",
+      "label": "否（深层元编程递归）",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：calc/05.py；Clang -ftime-trace 性能剖析实践"
+}

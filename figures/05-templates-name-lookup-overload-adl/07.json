@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "Clang 23.x 围绕 ADL 的三起真实上游缺陷复盘",
+  "subtitle": "递归 ADL 栈溢出、libc++ 内部指针 ADL 劫持与模板标识符误触发 ADL",
+  "badge": "真实缺陷对照",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游真实缺陷",
+  "columns": [
+    "触发场景",
+    "源码根因",
+    "工程规避方式"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #242618 (2026-11)",
+      "subtitle": "递归 ADL 栈溢出崩溃",
+      "badge": "编译器崩溃",
+      "tone": "rose",
+      "cells": [
+        "深层嵌套类模板与 CRTP 参数触发递归关联类收集",
+        "FindAssociatedClassesAndNamespaces 未及时截断循环递归",
+        "避免在复杂表达式模板上暴露无界全局自由函数"
+      ]
+    },
+    {
+      "name": "LLVM #248643 (2026-12)",
+      "subtitle": "libc++ vector 误经 ADL swap",
+      "badge": "ADL 劫持",
+      "tone": "amber",
+      "cells": [
+        "用户为自定义 fancy pointer 命名空间定义非标准 swap",
+        "vector 内部交换裸/奇异指针时走非限定 swap 意外触发用户 ADL",
+        "库内部交换基础句柄一律写 std::swap（限定调用关闭 ADL）"
+      ]
+    },
+    {
+      "name": "LLVM #255045 (2026-12)",
+      "subtitle": "模板实参表误跑 ADL",
+      "badge": "标准偏离",
+      "tone": "blue",
+      "cells": [
+        "类成员函数名与外部模板函数同名，发起 foo<T>(x) 调用",
+        "非限定查找已命中类成员时 Clang 仍违规对 template-id 跑了 ADL",
+        "类内调用自身模板成员一律加 this->foo<T>(x) 显式限定"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#242618、#248643、#255045"
+}
