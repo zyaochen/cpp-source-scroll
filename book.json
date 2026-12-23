@@ -1,0 +1,19 @@
+{
+  "prefix": "CPP",
+  "title": "C++ 源码长卷",
+  "stages": [
+    "对象模型、Itanium ABI 与类型系统",
+    "模板、元编程、概念与编译期计算",
+    "前端解析、LLVM IR、优化管线与链接",
+    "内存管理、异常机制与运行时库",
+    "并发内存模型、原子原语与协程异步",
+    "安全加固、Sanitizer 源码与生产排障"
+  ],
+  "min_chars": 20000,
+  "max_chars": 52000,
+  "min_figs": 9,
+  "min_refs": 20,
+  "min_runbook_items": 10,
+  "max_inline_bold": 3,
+  "max_contrast": 3
+}

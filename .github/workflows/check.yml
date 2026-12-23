@@ -1,0 +1,24 @@
+# Book rules (tools/check_book.py), ruff lint/format, and unit tests; figures are built locally
+# because the layout engine is not part of this repository.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install ruff==0.17.6
+      - run: ruff check tools docs-site && ruff format --check tools docs-site
+      - run: python -m unittest discover -s tools
+      - run: python tools/check_book.py --all
