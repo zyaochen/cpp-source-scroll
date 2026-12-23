@@ -1,0 +1,102 @@
+{
+  "type": "log_tape",
+  "title": "Clang TBAA 严格别名类型树：float* 与 int* 互不重叠的判定原理",
+  "subtitle": "CodeGenTBAA.cpp:159 发射 !tbaa 类型树，TypeBasedAliasAnalysis.cpp:361 判 NoAlias",
+  "badge": "TBAA 树",
+  "panels": [
+    {
+      "label": "(a) !tbaa 元数据层级树（同一父子路径可别名，不相交分支一律 NoAlias）",
+      "replicas": [
+        {
+          "label": "TBAA Root",
+          "role": "Simple C++ TBAA",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "omnipotent",
+              "state": "ok",
+              "note": "char/byte 根"
+            },
+            {
+              "idx": 2,
+              "term": 1,
+              "cmd": "int/uint",
+              "state": "ok",
+              "note": "整型分支"
+            },
+            {
+              "idx": 3,
+              "term": 1,
+              "cmd": "float/dbl",
+              "state": "ok",
+              "note": "浮点分支"
+            },
+            {
+              "idx": 4,
+              "term": 2,
+              "cmd": "struct tag",
+              "state": "ok",
+              "note": "字段偏移"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) 1 亿次热循环（写 float* out + 读 int* cfg）加载次数对比（calc/11.py）",
+      "replicas": [
+        {
+          "label": "开 TBAA (-O2)",
+          "role": "LICM 外提至循环前",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "1x load",
+              "state": "ok",
+              "note": "循环前读1次"
+            },
+            {
+              "idx": 2,
+              "term": 0,
+              "cmd": "0 reload",
+              "state": "ok",
+              "note": "驻留寄存器"
+            }
+          ]
+        },
+        {
+          "label": "关 TBAA/char*",
+          "role": "怀疑指针重叠",
+          "icon": "warning",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 100,
+              "cmd": "1e8 loads",
+              "state": "conflict",
+              "note": "每轮重读 L1"
+            },
+            {
+              "idx": 2,
+              "term": 100,
+              "cmd": "阻断 SIMD",
+              "state": "conflict",
+              "note": "难以向量化"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：clang/lib/CodeGen/CodeGenTBAA.cpp:159；llvm/lib/Analysis/TypeBasedAliasAnalysis.cpp:361；calc/11.py"
+}

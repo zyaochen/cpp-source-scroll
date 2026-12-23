@@ -1,0 +1,106 @@
+{
+  "type": "log_tape",
+  "title": "四大 Linux ELF 链接器在 200 MiB C++ 二进制上的耗时与内存对比",
+  "subtitle": "LLVM lld 比 GNU ld.bfd 快 15.0 倍，mold 进一步压至 1.1 秒（calc/12.py 示意）",
+  "badge": "链接器性能",
+  "panels": [
+    {
+      "label": "(a) 链接壁钟耗时与峰值 RSS 对照（200 MiB 级大型 C++ 服务）",
+      "replicas": [
+        {
+          "label": "GNU ld.bfd",
+          "role": "单线程基线 1.0x",
+          "icon": "warning",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 48,
+              "cmd": "48.0 s",
+              "state": "conflict",
+              "note": "串行瓶颈"
+            },
+            {
+              "idx": 2,
+              "term": 6,
+              "cmd": "6.4 GiB",
+              "state": "conflict",
+              "note": "高 RSS"
+            }
+          ]
+        },
+        {
+          "label": "GNU gold",
+          "role": "提速 3.4x",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 14,
+              "cmd": "14.0 s",
+              "state": "pending",
+              "note": "已趋停滞"
+            },
+            {
+              "idx": 2,
+              "term": 3,
+              "cmd": "3.2 GiB",
+              "state": "pending",
+              "note": "中等 RSS"
+            }
+          ]
+        },
+        {
+          "label": "LLVM lld",
+          "role": "提速 15.0x（生产主力）",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 3,
+              "cmd": "3.2 s",
+              "state": "ok",
+              "note": "ThinLTO 原生"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "2.4 GiB",
+              "state": "ok",
+              "note": "最低内存"
+            }
+          ]
+        },
+        {
+          "label": "mold",
+          "role": "提速 43.6x（极致并发）",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "1.1 s",
+              "state": "ok",
+              "note": "全核满载"
+            },
+            {
+              "idx": 2,
+              "term": 3,
+              "cmd": "2.8 GiB",
+              "state": "ok",
+              "note": "秒级迭代"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/12.py；lld/ELF/Driver.cpp；lld/ELF/ICF.cpp"
+}

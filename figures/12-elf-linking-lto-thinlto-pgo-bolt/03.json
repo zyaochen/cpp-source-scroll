@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "无 LTO、Full LTO 与 ThinLTO 在 500 TU / 32 核构建机上的四维对照",
+  "subtitle": "llvm/lib/LTO/LTO.cpp:1379 runThinLTO 将峰值内存压降 7.9 倍、链接提速 15.0 倍",
+  "badge": "LTO 选型",
+  "width": 1160,
+  "name_col_width": 190,
+  "name_col_title": "评估维度",
+  "columns": [
+    "无 LTO（分 TU 编译）",
+    "Full LTO（单体串行）",
+    "ThinLTO（全局摘要并行）"
+  ],
+  "rows": [
+    {
+      "name": "跨 TU 内联与去虚化",
+      "subtitle": "优化视野半径",
+      "badge": "性能差距",
+      "tone": "blue",
+      "cells": [
+        "盲区：只能内联头文件中可见定义",
+        "完整全程序单一模块视野（极限优化）",
+        "按摘要跨 TU 精准导入热函数（几乎追平 Full）"
+      ]
+    },
+    {
+      "name": "链接期峰值内存",
+      "subtitle": "500 TU 规模估算",
+      "badge": "低 7.9x",
+      "tone": "green",
+      "cells": [
+        "~2.4 GiB",
+        "~38.0 GiB（巨型工程极易 OOM 崩溃）",
+        "~4.8 GiB（ThinLink 仅读 ~180 MiB 摘要图）"
+      ]
+    },
+    {
+      "name": "32 核链接耗时",
+      "subtitle": "CI 与开发反馈",
+      "badge": "快 15.0x",
+      "tone": "amber",
+      "cells": [
+        "~3.2 s",
+        "~420 s（单线程合并全部 Bitcode）",
+        "~28 s（32 线程并发执行独立后端）"
+      ]
+    },
+    {
+      "name": "增量构建与磁盘缓存",
+      "subtitle": "改一行重编代价",
+      "badge": "工程可用性",
+      "tone": "blue",
+      "cells": [
+        "单 .o 增量重编",
+        "改一行几乎全量重跑整个中后端",
+        "原生支持 --thinlto-cache-dir 命中未受影响模块"
+      ]
+    }
+  ],
+  "note": "来源：llvm/lib/LTO/LTO.cpp:1375-1851；calc/12.py"
+}

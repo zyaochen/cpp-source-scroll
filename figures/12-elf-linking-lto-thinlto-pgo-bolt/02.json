@@ -1,0 +1,51 @@
+{
+  "type": "log_tape",
+  "title": "现代 C++ ELF 链接四步流水线：从 .o 重定位表到 ICF 与 Full RELRO",
+  "subtitle": "lld/ELF 并行解析 COMDAT 符号、折叠相同模板代码并保护 GOT/PLT 安全段",
+  "badge": "ELF 链路",
+  "panels": [
+    {
+      "label": "(a) lld/ELF 链接器四阶段内部流水线与 18% 代码瘦身",
+      "replicas": [
+        {
+          "label": "lld/ELF Pipeline",
+          "role": "160 MiB → 131.2 MiB",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "符号+COMDAT",
+              "state": "ok",
+              "note": "全局去重"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "GC-Section",
+              "state": "ok",
+              "note": "裁死函数"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "ICF -18%",
+              "state": "ok",
+              "note": "省 28.8 MiB"
+            },
+            {
+              "idx": 4,
+              "term": 4,
+              "cmd": "RELA+RELRO",
+              "state": "ok",
+              "note": "锁死 GOT"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：lld/ELF/ICF.cpp:9-66；calc/12.py（160 MiB .text 开启 --icf=safe 节省 28.8 MiB）"
+}

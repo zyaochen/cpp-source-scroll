@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "ThinLTO、lld ICF 与 BOLT 的三起真实上游缺陷复盘（2026-12）",
+  "subtitle": "全部来自 llvm/llvm-project 公开 Issue/PR，提醒高级链接优化必配集成验收",
+  "badge": "公开事故",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游缺陷编号",
+  "columns": [
+    "触发组件与现象",
+    "源码根因机制",
+    "工程防控措施"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #253139",
+      "subtitle": "2026-12-16 · ThinLTO + DAE",
+      "badge": "误编成 unreachable",
+      "tone": "rose",
+      "cells": [
+        "开启 ThinLTO 后合法跨 TU 函数调用被优化成 unreachable",
+        "DeadArgumentElimination 向保留 noundef 的跨 TU 声明传入了 poison 占位值",
+        "ThinLTO 升级前跑全量端到端业务回归与黄金流量回放"
+      ]
+    },
+    {
+      "name": "LLVM #253789",
+      "subtitle": "2026-12-17 · lld/ELF ICF",
+      "badge": "重定位加数错误",
+      "tone": "amber",
+      "cells": [
+        "开启 --icf 折叠指向 MergeInputSection 的 REL 重定位目标时偏移偏差",
+        "lld/ELF/ICF.cpp 在比较等价节时未读取 REL 重定位中的隐式加数",
+        "生产默认首选 --icf=safe（保留函数指针唯一性），升级前验单测"
+      ]
+    },
+    {
+      "name": "LLVM #254614",
+      "subtitle": "2026-12-20 · BOLT AArch64",
+      "badge": "空符号段错误",
+      "tone": "amber",
+      "cells": [
+        "AArch64 二进制不含 .init_array 但存在 GOT 引用时 llvm-bolt 段错误",
+        "AArch64MCSymbolizer::adjustRelocation 直接解引用空的 Rel.Symbol",
+        "BOLT 后处理流水线内置二进制冒烟验收，失败自动回退原产物"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#253139、#253789 (#249038)、#254614"
+}

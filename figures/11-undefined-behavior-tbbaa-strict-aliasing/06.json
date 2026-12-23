@@ -1,0 +1,102 @@
+{
+  "type": "spacetime",
+  "title": "C++20 隐式生存期（P0593R6）与 C++23 std::start_lifetime_as 对象模型",
+  "subtitle": "补齐 malloc / mmap / 零拷贝网络包解析在标准层面的严格对象生存期合法性",
+  "badge": "对象生存期",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "buf",
+      "label": "OS / malloc / mmap",
+      "role": "原始字节缓冲区",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "p0593",
+      "label": "C++20 隐式创建",
+      "role": "P0593R6 平凡对象",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "c23",
+      "label": "start_lifetime_as",
+      "role": "C++23 显式启封",
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "opt",
+      "label": "LLVM TBAA/优化器",
+      "role": "合法类型访问",
+      "tone": "amber",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "p0593",
+      "t": 2.4,
+      "kind": "dot",
+      "label": "malloc/memcpy 自动隐式创建平凡对象",
+      "tone": "blue"
+    },
+    {
+      "node": "c23",
+      "t": 4.6,
+      "kind": "dot",
+      "label": "原地开启只读共享内存对象生存期",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "buf",
+      "to": "p0593",
+      "t1": 0.6,
+      "t2": 1.8,
+      "label": "void* p = std::malloc(N)",
+      "mono": true,
+      "tone": "slate"
+    },
+    {
+      "from": "p0593",
+      "to": "opt",
+      "t1": 2.6,
+      "t2": 3.4,
+      "label": "合法访问平凡类型字段",
+      "mono": false,
+      "tone": "blue"
+    },
+    {
+      "from": "buf",
+      "to": "c23",
+      "t1": 3.4,
+      "t2": 4.4,
+      "label": "mmap 网络帧 / 共享内存",
+      "mono": false,
+      "tone": "slate"
+    },
+    {
+      "from": "c23",
+      "to": "opt",
+      "t1": 4.8,
+      "t2": 5.8,
+      "label": "零拷贝、不覆写原字节",
+      "mono": false,
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "c23",
+      "t": 4.6,
+      "text": "placement new 会擦写或初始化对象字节；std::start_lifetime_as<T>(ptr) 则原地激活对象且保留字节原值。",
+      "side": "bottom",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：ISO C++20 P0593R6 (Implicit creation of objects)；ISO C++23 P2590R2 (std::start_lifetime_as)"
+}

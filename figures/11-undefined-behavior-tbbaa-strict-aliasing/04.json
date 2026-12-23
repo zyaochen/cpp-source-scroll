@@ -1,0 +1,74 @@
+{
+  "type": "log_tape",
+  "title": "有符号整数溢出（nsw）如何释放 64 位归纳变量拓宽与 AVX2 向量化",
+  "subtitle": "C++ 假定 signed 永不回绕（nsw）vs unsigned 必须守住模 2^32 回绕语义",
+  "badge": "nsw 收益",
+  "panels": [
+    {
+      "label": "(a) for (int i = 0; i < n; ++i) a[i] 经 nsw 证明单调递增后的 IR 形态",
+      "replicas": [
+        {
+          "label": "signed + nsw",
+          "role": "无符号扩展开销",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 64,
+              "cmd": "i64 IV",
+              "state": "ok",
+              "note": "直接拓宽64位"
+            },
+            {
+              "idx": 2,
+              "term": 0,
+              "cmd": "0 movsxd",
+              "state": "ok",
+              "note": "零符号扩展"
+            },
+            {
+              "idx": 3,
+              "term": 8,
+              "cmd": "AVX2 8路",
+              "state": "ok",
+              "note": "满速向量化"
+            }
+          ]
+        },
+        {
+          "label": "u32 / -fwrapv",
+          "role": "须保 32 位回绕",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 32,
+              "cmd": "i32 wrap",
+              "state": "pending",
+              "note": "可能绕回0"
+            },
+            {
+              "idx": 2,
+              "term": 1,
+              "cmd": "runtime chk",
+              "state": "pending",
+              "note": "插溢出守卫"
+            },
+            {
+              "idx": 3,
+              "term": 2,
+              "cmd": "截断/降速",
+              "state": "conflict",
+              "note": "阻碍 SCEV"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/11.py；LLVM ScalarEvolution (SCEV) nsw 归纳变量拓宽规则"
+}

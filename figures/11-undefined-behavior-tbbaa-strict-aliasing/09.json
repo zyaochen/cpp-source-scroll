@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ UB 与严格别名演进：从激进暗雷到 C++26 确定性语义与 Erroneous Behavior",
+  "subtitle": "ISO C++ 与 LLVM 携手收窄 UB 杀伤半径、补全底层系统编程合法原语",
+  "badge": "演进路线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "1998–2011",
+      "title": "激进 UB 优化黄金期",
+      "problem": "多架构差异大且静态优化急需释放寄存器与别名自由度",
+      "breakthrough": "确立 TBAA 严格别名与有符号溢出 nsw，性能大幅逼近手写汇编",
+      "new_pain": "「时间旅行」删除安全检查频发，指针双关成安全重灾区",
+      "tone": "slate"
+    },
+    {
+      "era": "2017–2020",
+      "title": "launder、P0593 与 bit_cast",
+      "problem": "malloc/memcpy 原始缓冲区与位转换长期游走在标准 UB 灰区",
+      "breakthrough": "C++20 引入隐式对象创建与零开销 std::bit_cast，终结暴力强转",
+      "new_pain": "共享内存与只读网络帧零拷贝仍缺原地激活原语",
+      "tone": "blue"
+    },
+    {
+      "era": "2023",
+      "title": "std::start_lifetime_as 落地",
+      "problem": "placement new 会擦写对象内存，无法直接映射已有二进制协议帧",
+      "breakthrough": "C++23 提供 start_lifetime_as 原地合法开启对象生存期",
+      "new_pain": "未初始化局部栈变量读取仍是大量 CVE 信息泄漏温床",
+      "tone": "amber"
+    },
+    {
+      "era": "2026",
+      "title": "C++26 Erroneous Behavior",
+      "problem": "局部未初始化读触发全域 UB 让优化器可无限扩散破坏安全边界",
+      "breakthrough": "C++26 将其收敛为确定性错误行为（EB）并普及 poison/freeze 验证",
+      "new_pain": "遗留 C/C++ 混合代码库仍需长期借助 UBSan 渐进清理",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：ISO C++20/23/26 标准演进（P0593R6、P2590R2、P2795R5 Erroneous Behavior）"
+}

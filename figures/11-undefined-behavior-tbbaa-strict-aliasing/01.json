@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "未定义行为如何触发「时间旅行」优化：从局部 UB 到前置空判蒸发",
+  "subtitle": "LLVM 假定 UB 路径永不发生并反向传播 nonnull/nsw 约束",
+  "badge": "UB 机制",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "src",
+      "label": "C++ 源码",
+      "role": "隐含 UB 路径",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "cg",
+      "label": "Clang IRGen",
+      "role": "标注 nsw / nonnull",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "opt",
+      "label": "LLVM 中端 Pass",
+      "role": "反向推导前置恒真",
+      "tone": "amber",
+      "icon": "crown"
+    },
+    {
+      "id": "asm",
+      "label": "最终机器码",
+      "role": "安全检查整段消失",
+      "tone": "rose",
+      "icon": "warning"
+    }
+  ],
+  "events": [
+    {
+      "node": "opt",
+      "t": 3.0,
+      "kind": "dot",
+      "label": "反推 ptr != nullptr 必然成立",
+      "tone": "amber"
+    },
+    {
+      "node": "asm",
+      "t": 5.0,
+      "kind": "dot",
+      "label": "删除前置 if (!ptr) return;",
+      "tone": "rose"
+    }
+  ],
+  "messages": [
+    {
+      "from": "src",
+      "to": "cg",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "int v = *p; if (!p) ...",
+      "mono": true,
+      "tone": "slate"
+    },
+    {
+      "from": "cg",
+      "to": "opt",
+      "t1": 1.8,
+      "t2": 2.8,
+      "label": "load ptr %p + nonnull",
+      "mono": true,
+      "tone": "blue"
+    },
+    {
+      "from": "opt",
+      "to": "asm",
+      "t1": 3.4,
+      "t2": 4.6,
+      "label": "SimplifyCFG 裁掉空判分支",
+      "mono": false,
+      "tone": "rose"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "opt",
+      "t": 2.2,
+      "text": "优化器只保证对「无 UB 输入」等价；一旦某条路径必达 UB，它可逆向推翻该路径之前的安全分支。",
+      "side": "bottom",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：LLVM Language Reference Manual；ValueTracking.cpp:7900"
+}

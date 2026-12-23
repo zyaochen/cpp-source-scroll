@@ -1,0 +1,91 @@
+{
+  "type": "decision_tree",
+  "title": "链接速度慢与二进制膨胀调优决策树",
+  "subtitle": "按链接器切换、ICF 折叠、Split DWARF 与 LTO 选型分步治本",
+  "badge": "链接调优",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "大型 C++ 工程是否仍在使用单线程 GNU ld.bfd 链接？"
+    },
+    {
+      "id": "o_lld",
+      "kind": "recommend",
+      "label": "立即切换 -fuse-ld=lld 或 mold",
+      "detail": "链接耗时立降 15–43 倍、RSS 减半（最低成本最大收益）",
+      "tone": "green"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "开启 LTO 后链接内存飙升几十 GiB 或增量重编过慢？"
+    },
+    {
+      "id": "o_thin",
+      "kind": "recommend",
+      "label": "从 -flto=full 换 -flto=thin + --thinlto-cache-dir + -gsplit-dwarf",
+      "detail": "内存压降 ~7.9 倍、全核并行后端链接提速 ~15 倍",
+      "tone": "blue"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "线上服务已压满 I-Cache/iTLB，需要冲击最后 15%–27% 吞吐？"
+    },
+    {
+      "id": "o_bolt",
+      "kind": "recommend",
+      "label": "部署 ThinLTO + AutoFDO/PGO + BOLT（配 --emit-relocs）",
+      "detail": "以真实线上 LBR 采样重排热冷基本块，叠加 +27% 吞吐",
+      "tone": "amber"
+    },
+    {
+      "id": "o_icf",
+      "kind": "recommend",
+      "label": "开启 -ffunction-sections --gc-sections --icf=safe 瘦身",
+      "detail": "折叠重复模板实例化，直接回收 ~18% .text 体积",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_lld",
+      "label": "是",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（已用 lld/mold）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_thin",
+      "label": "是",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "否",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "o_bolt",
+      "label": "是（追求极致性能）",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "o_icf",
+      "label": "否（先控二进制体积）",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：calc/12.py；LLVM lld & BOLT 用户手册"
+}

@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "LLVM IR 三态语义层级：undef、poison 与 freeze 阻断机制",
+  "subtitle": "llvm/lib/Analysis/ValueTracking.cpp:7900 与 Alive2 严格区分延迟毒值与即刻 UB",
+  "badge": "IR 语义",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "IR 语义形态",
+  "columns": [
+    "产生来源",
+    "传播规则与杀伤半径",
+    "正确隔离与阻断手段"
+  ],
+  "rows": [
+    {
+      "name": "undef（逐步退役）",
+      "subtitle": "旧版未初始化位模式",
+      "badge": "历史语义",
+      "tone": "slate",
+      "cells": [
+        "未初始化栈槽读取（旧 IR 模型）",
+        "每次使用可独立取不同任意值（x - x 未必为 0）",
+        "现代 LLVM 正全面迁移至 poison + freeze"
+      ]
+    },
+    {
+      "name": "poison（延迟毒值）",
+      "subtitle": "比 undef 更强的毒化值",
+      "badge": "中端核心",
+      "tone": "amber",
+      "cells": [
+        "add nsw 有符号溢出、越界 GEP inbounds、移位超宽",
+        "沿算术/select 传播；流入 br 条件或内存地址立刻变 UB",
+        "投机外提前由优化器插入 freeze 指令"
+      ]
+    },
+    {
+      "name": "Immediate UB",
+      "subtitle": "不可挽回的即刻未定义",
+      "badge": "全局爆破",
+      "tone": "rose",
+      "cells": [
+        "空指针解引用、除以 0、违反 strict aliasing 读写",
+        "整条执行轨迹合法性坍塌，允许跨基本块删除检查",
+        "源码消除 UB + CI 开启 UBSan/ASan"
+      ]
+    },
+    {
+      "name": "freeze %x",
+      "subtitle": "毒值防火墙指令",
+      "badge": "安全原语",
+      "tone": "green",
+      "cells": [
+        "LICM/Select 折叠在投机求值前主动插入",
+        "若输入为 poison/undef 则固化为单个确定但任意的位值",
+        "阻断向分支泄漏，避免类似 #254656 误编译"
+      ]
+    }
+  ],
+  "note": "来源：llvm/lib/Analysis/ValueTracking.cpp:7856-8070；LLVM LangRef Poison Values"
+}

@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ 链接与全程序优化演进：从单线程 ld.bfd 到 ThinLTO + AutoFDO + BOLT",
+  "subtitle": "链接阶段从「被动拼接字节」跃迁为「数据中心级全程序性能引擎」",
+  "badge": "演进路线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "1990s–2010",
+      "title": "GNU ld.bfd 与 ELF 奠基",
+      "problem": "多文件分治编译需要统一动态/静态符号重定位标准",
+      "breakthrough": "ELF + GOT/PLT + ld.bfd 撑起整个 Linux C/C++ 软件生态",
+      "new_pain": "单线程链接面对海量模板符号动辄耗时数分钟",
+      "tone": "slate"
+    },
+    {
+      "era": "2015–2018",
+      "title": "LLVM lld 与 ThinLTO 破冰",
+      "problem": "Full LTO 单体合并吃掉数十 GiB 内存，超大型工程根本跑不动",
+      "breakthrough": "lld 并行链接 + ThinLTO 摘要驱动全核后端打破内存与耗时双墙",
+      "new_pain": "编译期仍缺乏线上真实流量下的指令缓存与大页视角",
+      "tone": "blue"
+    },
+    {
+      "era": "2019–2022",
+      "title": "BOLT 与 mold 改写极限",
+      "problem": "大型服务二进制超百 MiB，L1 I-Cache 与 iTLB 抖动成头号瓶颈",
+      "breakthrough": "BOLT 借 LBR 链接后重排再榨 +8% 吞吐；mold 把链接压缩到秒级",
+      "new_pain": "PGO/BOLT 画像随代码迭代衰减，需要自动化持续采集闭环",
+      "tone": "amber"
+    },
+    {
+      "era": "2023–2026",
+      "title": "AutoFDO / Propeller 持续优化",
+      "problem": "人工离线跑压测采集 PGO 画像成本高且难贴合真实长尾流量",
+      "breakthrough": "LLVM 23 深度整合低开销 AutoFDO/CSSPGO + ThinLTO + BOLT 持续画像",
+      "new_pain": "跨 TU 语义契约（如 #253139）要求更严密的端到端灰度验证",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：LLVM 23.1.8 lld / LTO / BOLT 源码与架构演进"
+}

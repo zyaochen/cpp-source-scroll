@@ -1,0 +1,51 @@
+{
+  "type": "log_tape",
+  "title": "生产级性能叠加飞轮：ThinLTO + PGO/AutoFDO + BOLT 累计 +27.0% 吞吐",
+  "subtitle": "基于 calc/12.py（1.05 × 1.12 × 1.08 = 1.270x，系统性消除 I-Cache 与 iTLB 失配）",
+  "badge": "性能飞轮",
+  "panels": [
+    {
+      "label": "(a) 数据中心 C++ 服务相对 -O2 基线的逐层叠加收益",
+      "replicas": [
+        {
+          "label": "优化叠加阶梯",
+          "role": "累计 1.270x 吞吐",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 100,
+              "cmd": "基线 -O2",
+              "state": "ok",
+              "note": "1.000x"
+            },
+            {
+              "idx": 2,
+              "term": 105,
+              "cmd": "+ThinLTO",
+              "state": "ok",
+              "note": "+5% 跨TU内联"
+            },
+            {
+              "idx": 3,
+              "term": 118,
+              "cmd": "+PGO/FDO",
+              "state": "ok",
+              "note": "+12% 热点内联"
+            },
+            {
+              "idx": 4,
+              "term": 127,
+              "cmd": "+BOLT",
+              "state": "ok",
+              "note": "+8% 大页重排"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/12.py；Meta BOLT 论文与 LLVM AutoFDO / Propeller 生产实践数据"
+}

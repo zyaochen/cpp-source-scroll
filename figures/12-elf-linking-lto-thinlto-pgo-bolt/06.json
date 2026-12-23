@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "BOLT 链接后二进制优化器如何借 LBR 采样把热基本块打包进 2 MiB 大页",
+  "subtitle": "bolt/lib/Core/BinaryFunction.cpp 与 FunctionLayout.cpp 在汇编级重排机器码",
+  "badge": "BOLT 重排",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "prod",
+      "label": "线上服务 + perf",
+      "role": "LBR 硬件分支采样",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "p2b",
+      "label": "perf2bolt",
+      "role": "映射至 ELF 函数",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "bolt",
+      "label": "llvm-bolt",
+      "role": "反汇编 + 热冷拆分",
+      "tone": "amber",
+      "icon": "crown"
+    },
+    {
+      "id": "cpu",
+      "label": "CPU 前端执行",
+      "role": "I-Cache/iTLB 跃升",
+      "tone": "green",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "bolt",
+      "t": 3.4,
+      "kind": "dot",
+      "label": "将热基本块紧密排列、冷日志/异常块沉底",
+      "tone": "amber"
+    },
+    {
+      "node": "cpu",
+      "t": 5.2,
+      "kind": "dot",
+      "label": "热指令集中落入少量 2 MiB HugePage",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "prod",
+      "to": "p2b",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "perf record -e cycles:u -j any,u",
+      "mono": true,
+      "tone": "slate"
+    },
+    {
+      "from": "p2b",
+      "to": "bolt",
+      "t1": 1.8,
+      "t2": 2.8,
+      "label": "输出精确基本块跳转计数 fdata",
+      "mono": false,
+      "tone": "blue"
+    },
+    {
+      "from": "bolt",
+      "to": "cpu",
+      "t1": 3.8,
+      "t2": 4.8,
+      "label": "基于 --emit-relocs 重写 ELF .text",
+      "mono": false,
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "bolt",
+      "t": 3.4,
+      "text": "即使在已做过 PGO 的二进制上，BOLT 仍能通过最贴近硬件的机器码级热冷拆分与函数排序再挖出 +5%–8% 吞吐。",
+      "side": "bottom",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：llvm-project/bolt/lib/Core/FunctionLayout.cpp；链接时须传 -Wl,--emit-relocs"
+}

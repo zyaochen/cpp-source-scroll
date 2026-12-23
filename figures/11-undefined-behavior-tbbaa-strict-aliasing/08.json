@@ -1,0 +1,91 @@
+{
+  "type": "decision_tree",
+  "title": "C++ 未定义行为与别名问题四步排查树",
+  "subtitle": "结合 UBSan、-fno-strict-aliasing 与 -fwrapv 快速隔离根因",
+  "badge": "UB 诊断",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "程序在 -O0 下正常，开启 -O2/-O3 后崩溃或结果异常？"
+    },
+    {
+      "id": "o_norm",
+      "kind": "recommend",
+      "label": "常规逻辑缺陷，按正常单测与调试器定位",
+      "detail": "与激进 UB 优化无关",
+      "tone": "slate"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "开启 -fsanitize=address,undefined -O1 后是否立即报错？"
+    },
+    {
+      "id": "o_ubsan",
+      "kind": "recommend",
+      "label": "实锤业务代码 UB：按调用栈修越界/溢出/空解引用",
+      "detail": "严禁靠退回 -O0 或关优化掩盖 UB",
+      "tone": "rose"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "临时加 -fno-strict-aliasing 或 -fwrapv 后现象消失？"
+    },
+    {
+      "id": "o_tbaa",
+      "kind": "recommend",
+      "label": "存在严格别名或有符号溢出隐患：改用 std::bit_cast / 检查边界",
+      "detail": "彻底清除 *(T*)&x 指针强转双关",
+      "tone": "amber"
+    },
+    {
+      "id": "o_msan",
+      "kind": "recommend",
+      "label": "追加 MSan(未初始化) / TSan(数据竞争)，均绿再跑 OptBisect",
+      "detail": "排清全部业务 UB 后再锁定编译器 Pass 缺陷",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_norm",
+      "label": "否",
+      "tone": "slate"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是",
+      "tone": "amber"
+    },
+    {
+      "from": "q2",
+      "to": "o_ubsan",
+      "label": "是（UBSan/ASan 命中）",
+      "tone": "rose"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "否（零报错）",
+      "tone": "blue"
+    },
+    {
+      "from": "q3",
+      "to": "o_tbaa",
+      "label": "是（症状消失）",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "o_msan",
+      "label": "否（依然复现）",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：Clang UBSan 文档；LLVM OptBisect 排障手册"
+}

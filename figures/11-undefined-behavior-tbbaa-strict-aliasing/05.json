@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "C++ 类型双关（Type Punning）四种写法的合法性与汇编开销对照",
+  "subtitle": "std::bit_cast 与 std::memcpy 在 -O2 下零成本折叠为单条 movd 指令",
+  "badge": "安全双关",
+  "width": 1160,
+  "name_col_width": 220,
+  "name_col_title": "类型双关写法",
+  "columns": [
+    "ISO C++ 合法性",
+    "TBAA / -O2 风险",
+    "实测机器码开销"
+  ],
+  "rows": [
+    {
+      "name": "*(uint32_t*)&f",
+      "subtitle": "暴力指针强转解引用",
+      "badge": "严禁使用",
+      "tone": "rose",
+      "cells": [
+        "明确 UB（违背 [basic.lval] 严格别名）",
+        "极高：-O2 下读写重排、直接读到过时旧值",
+        "不可预测的静默误编译"
+      ]
+    },
+    {
+      "name": "union { float f; uint32_t u; }",
+      "subtitle": "读非活跃联合体成员",
+      "badge": "C++ 为 UB",
+      "tone": "amber",
+      "cells": [
+        "C99 允许，但 ISO C++ 标准下属于 UB",
+        "高：常踩编译器 TBAA 边界（如 #241249）",
+        "依赖非标准扩展，跨平台脆弱"
+      ]
+    },
+    {
+      "name": "std::memcpy(&u, &f, 4)",
+      "subtitle": "经由字节拷贝重解释",
+      "badge": "100% 合法",
+      "tone": "blue",
+      "cells": [
+        "C++98 至 C++26 全部完全合法且可移植",
+        "零风险：触发隐式对象创建且编译器特判",
+        "单条 movd eax, xmm0（无函数调用）"
+      ]
+    },
+    {
+      "name": "std::bit_cast<uint32_t>(f)",
+      "subtitle": "C++20 标准零拷贝位转换",
+      "badge": "现代首选",
+      "tone": "green",
+      "cells": [
+        "C++20 起标准库原语，支持 constexpr 编译期求值",
+        "零风险：编译期强制校验尺寸相等与平凡可拷贝",
+        "单条 movd eax, xmm0（零开销）"
+      ]
+    }
+  ],
+  "note": "来源：calc/11.py；ISO C++ [basic.lval] & [bit.cast]；Clang 23.1.8 -O2 实测"
+}

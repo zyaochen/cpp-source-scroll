@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "LLVM 23.x TBAA 与 poison 语义四起真实上游误编译复盘（2026-11/12）",
+  "subtitle": "全部来自 llvm/llvm-project 公开缺陷记录",
+  "badge": "公开事故",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游缺陷编号",
+  "columns": [
+    "触发场景与组件",
+    "源码根因机制",
+    "工程教训与规避"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #241249",
+      "subtitle": "2026-11 · Clang CodeGenTBAA",
+      "badge": "-O3 误编译",
+      "tone": "rose",
+      "cells": [
+        "拷贝 union 活跃成员时在 -O3 下算出错误结果",
+        "Clang 为 union 成员拷贝错误发射带类型的 !tbaa.struct，忽略 may-alias",
+        "C++ 绝不用 union 做类型双关，改用 std::bit_cast"
+      ]
+    },
+    {
+      "name": "LLVM #241260",
+      "subtitle": "2026-11 · Clang TBAA + LTO",
+      "badge": "跨标准 NoAlias",
+      "tone": "amber",
+      "cells": [
+        "C17 与 C23 目标文件混合开启 LTO 优化时误编译",
+        "不同 -std 标准下 _Bool 的 TBAA 元数据节点名不一致，LTO 误判互不别名",
+        "统一整个 LTO 链接域的语言标准与 ABI 编译选项"
+      ]
+    },
+    {
+      "name": "LLVM #251735",
+      "subtitle": "2026-12 · ConstraintElim",
+      "badge": "poison 污染",
+      "tone": "amber",
+      "cells": [
+        "循环 phi 归纳变量边界来自可能为 poison 的起始值",
+        "ConstraintElim 未过滤 poison 约束导致条件比较被错删",
+        "高危算术模块在 CI 保留 -O0 vs -O2 黄金对拍"
+      ]
+    },
+    {
+      "name": "LLVM #254656",
+      "subtitle": "2026-12 · AArch64 Backend",
+      "badge": "漏插 freeze",
+      "tone": "rose",
+      "cells": [
+        "AArch64 下 foldSelectCCToShiftAnd 折叠条件选择",
+        "转换未对可能携带 poison 的操作数插入 freeze，导致毒值外泄成真实 UB",
+        "验证 poison/freeze 纪律贯穿中端至后端指令选择"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#241249、#241260、#251735、#254656"
+}

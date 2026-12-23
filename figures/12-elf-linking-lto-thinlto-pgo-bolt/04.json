@@ -1,0 +1,102 @@
+{
+  "type": "spacetime",
+  "title": "ThinLTO 三阶段并发执行时序：摘要生成、ThinLink 调度与 32 核并行后端",
+  "subtitle": "LTO.cpp:1379 runThinLTO 与 runThinLTOBackendThread 协同机制",
+  "badge": "ThinLTO 时序",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "fe",
+      "label": "Clang -flto=thin",
+      "role": "并行前端",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "sum",
+      "label": "Global Summary",
+      "role": "~180 MiB 轻量索引",
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "link",
+      "label": "lld ThinLink",
+      "role": "跨模块导入决策",
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "be",
+      "label": "32x 并行后端",
+      "role": "独立优化+机器码",
+      "tone": "green",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "link",
+      "t": 2.6,
+      "kind": "dot",
+      "label": "不解析完整 IR，秒级算完导入图与内化集",
+      "tone": "amber"
+    },
+    {
+      "node": "be",
+      "t": 5.0,
+      "kind": "dot",
+      "label": "命中缓存直接复用，未命中全核并发生成 .o",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "fe",
+      "to": "sum",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "输出 LLVM Bitcode + Summary",
+      "mono": true,
+      "tone": "slate"
+    },
+    {
+      "from": "sum",
+      "to": "link",
+      "t1": 1.8,
+      "t2": 2.4,
+      "label": "合并全局调用图摘要",
+      "mono": false,
+      "tone": "blue"
+    },
+    {
+      "from": "link",
+      "to": "be",
+      "t1": 2.8,
+      "t2": 3.8,
+      "label": "派发跨 TU 热函数导入清单",
+      "mono": false,
+      "tone": "amber"
+    },
+    {
+      "from": "be",
+      "to": "link",
+      "t1": 4.2,
+      "t2": 5.6,
+      "label": "回传本地 .o 交 lld 并行落盘",
+      "mono": false,
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "link",
+      "t": 2.6,
+      "text": "ThinLTO 把 Full LTO 串行瓶颈压缩成一个极轻量全局摘要图分析，使大型 C++ 仓库能常态化开启 LTO。",
+      "side": "bottom",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：llvm/lib/LTO/LTO.cpp:1379,1639-1851"
+}
