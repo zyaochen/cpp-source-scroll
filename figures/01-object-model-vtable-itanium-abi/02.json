@@ -1,0 +1,54 @@
+{
+  "type": "matrix_diff",
+  "title": "Itanium ABI 只对非 POD 复用尾部填充，POD 与 C 结构体严禁踩踏",
+  "subtitle": "Base{i64, i32, char} DataSize=13 B、Size=16 B；Derived 新增 3 个 char 字段时的布局分叉",
+  "badge": "ABI 对照",
+  "width": 1160,
+  "name_col_width": 200,
+  "name_col_title": "基类形态",
+  "columns": [
+    "Base Size / DataSize",
+    "Derived 字段起点",
+    "Derived 总大小",
+    "memcpy(base) 安全边界"
+  ],
+  "rows": [
+    {
+      "name": "C++03 POD / C struct",
+      "subtitle": "严格 C 兼容",
+      "badge": "24 B",
+      "tone": "blue",
+      "cells": [
+        "16 B / 13 B",
+        "offset 16（不复用尾填）",
+        "24 B（对齐 8 B）",
+        "安全：尾填 [13..15] 专归 Base"
+      ]
+    },
+    {
+      "name": "非 POD 类（含私有/构造）",
+      "subtitle": "Itanium dsize 复用",
+      "badge": "16 B",
+      "tone": "rose",
+      "cells": [
+        "16 B / 13 B",
+        "offset 13（塞入尾填）",
+        "16 B（省 8 B）",
+        "危险：memcpy(Base*, sizeof(Base)) 覆写 Derived"
+      ]
+    },
+    {
+      "name": "[[no_unique_address]]",
+      "subtitle": "成员级尾填复用",
+      "badge": "跨 ABI 分叉",
+      "tone": "amber",
+      "cells": [
+        "16 B / 13 B",
+        "offset 13（Itanium）",
+        "16 B（MSVC 需显式属性）",
+        "跨平台混合编译须核对 ABI 偏移"
+      ]
+    }
+  ],
+  "note": "来源：clang/lib/AST/RecordLayoutBuilder.cpp:628-631,1295-1297；Itanium C++ ABI §2.4"
+}

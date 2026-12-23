@@ -1,0 +1,67 @@
+{
+  "type": "decision_tree",
+  "title": "EmptySubobjectMap 守住同类型空子对象地址唯一性，跨 ABI 易在此分叉",
+  "subtitle": "Clang ItaniumRecordLayoutBuilder 处理空基类 EBO 与 [[no_unique_address]] 的偏移决策",
+  "badge": "布局决策",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "空类成员是否采用 EBO 或 [[no_unique_address]]？"
+    },
+    {
+      "id": "o_std",
+      "kind": "recommend",
+      "label": "按普通成员分配 ≥1 B",
+      "detail": "紧跟 8 B 指针时 padding 7 B，总计 16 B",
+      "tone": "rose"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "EmptySubobjectMap 查目标偏移是否存在同类型空子对象？"
+    },
+    {
+      "id": "o_zero",
+      "kind": "recommend",
+      "label": "复用 offset 0（零字节开销）",
+      "detail": "sizeof(Pair<EmptyAlloc, uint64_t>) 从 16 B 降至 8 B",
+      "tone": "green"
+    },
+    {
+      "id": "o_bump",
+      "kind": "recommend",
+      "label": "被迫推进偏移保地址唯一",
+      "detail": "嵌套空类 S3 含 S1 且旁邻 S1 时，MSVC 与 Itanium 分叉（LLVM #136685）",
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_std",
+      "label": "否（普通字段）",
+      "tone": "rose"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_zero",
+      "label": "无冲突",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "o_bump",
+      "label": "存在同类型冲突",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：RecordLayoutBuilder.cpp:EmptySubobjectMap；llvm/llvm-project#49358 & #136685"
+}

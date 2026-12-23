@@ -1,0 +1,103 @@
+{
+  "type": "log_tape",
+  "title": "菱形虚继承插入 3 个 vptr，构造期按 VTT 依次切换过渡虚表",
+  "subtitle": "Bottom : Left(virtual A), Right(virtual A) 总计 56 B，共享虚基类 A 沉底至 offset +40",
+  "badge": "虚继承布局",
+  "panels": [
+    {
+      "label": "(a) Bottom 完整对象内存布局（56 B，含 3 个 vptr）",
+      "replicas": [
+        {
+          "label": "Bottom (56 B)",
+          "role": "Left@0 Right@16 A@40",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 7,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "Left vptr",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "Left::l(8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 16,
+              "cmd": "Right vptr",
+              "state": "pending"
+            },
+            {
+              "idx": 4,
+              "term": 24,
+              "cmd": "Right::r(8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 5,
+              "term": 32,
+              "cmd": "Bottom::d(8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 6,
+              "term": 40,
+              "cmd": "A vptr",
+              "state": "conflict"
+            },
+            {
+              "idx": 7,
+              "term": 48,
+              "cmd": "A::a(8B)",
+              "state": "conflict"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) VTT（Virtual Table Table）四段构造虚表索引（VTTBuilder.cpp）",
+      "replicas": [
+        {
+          "label": "VTT for Bottom",
+          "role": "C2 构造传参",
+          "icon": "crown",
+          "tone": "amber",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "Primary VTable",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "Secondary VTTs",
+              "state": "pending"
+            },
+            {
+              "idx": 3,
+              "term": 16,
+              "cmd": "Secondary VPtrs",
+              "state": "pending"
+            },
+            {
+              "idx": 4,
+              "term": 24,
+              "cmd": "Virtual VTTs",
+              "state": "conflict"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "构造期先跑 A(C2)，再经 VTT 跑 Left/Right(C2) 切施工虚表防访问未构造 Derived，最后 Bottom(C1) 写入最终 vptr"
+}

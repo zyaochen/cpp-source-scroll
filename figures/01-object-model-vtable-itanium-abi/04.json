@@ -1,0 +1,97 @@
+{
+  "type": "log_tape",
+  "title": "Itanium vptr 指向虚表 Address Point，负偏移存 RTTI 与 offset-to-top",
+  "subtitle": "经典 64 位布局（.data.rel.ro）与相对 32 位布局（.rodata）负偏移 stride 截然不同",
+  "badge": "虚表内存布局",
+  "panels": [
+    {
+      "label": "(a) 经典 64 位 Itanium VTable（8 B 槽位，offset_to_top 在 vptr - 16）",
+      "replicas": [
+        {
+          "label": "Classic VTable",
+          "role": ".data.rel.ro",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 5,
+          "entries": [
+            {
+              "idx": 1,
+              "term": -16,
+              "cmd": "offset_to_top(i64)",
+              "state": "pending"
+            },
+            {
+              "idx": 2,
+              "term": -8,
+              "cmd": "RTTI type_info*",
+              "state": "pending"
+            },
+            {
+              "idx": 3,
+              "term": 0,
+              "cmd": "D1 complete dtor",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 8,
+              "cmd": "D0 deleting dtor",
+              "state": "committed"
+            },
+            {
+              "idx": 5,
+              "term": 16,
+              "cmd": "&Derived::f()",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) 相对 32 位 Relative VTable（4 B 槽位，offset_to_top 在 vptr - 8）",
+      "replicas": [
+        {
+          "label": "Relative VTable",
+          "role": ".rodata (0 relocs)",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 5,
+          "entries": [
+            {
+              "idx": 1,
+              "term": -8,
+              "cmd": "offset_to_top(i32)",
+              "state": "pending"
+            },
+            {
+              "idx": 2,
+              "term": -4,
+              "cmd": "RTTI proxy rel32",
+              "state": "pending"
+            },
+            {
+              "idx": 3,
+              "term": 0,
+              "cmd": "D1 rel32",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 4,
+              "cmd": "D0 rel32",
+              "state": "committed"
+            },
+            {
+              "idx": 5,
+              "term": 8,
+              "cmd": "f() rel32",
+              "state": "committed"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "LLVM #241261：相对虚表模式下 ::delete 误按经典 stride 读 vptr-16 导致 -O0 传错地址"
+}

@@ -1,0 +1,121 @@
+{
+  "type": "log_tape",
+  "title": "字段乱序排布让 15 B 有效载荷膨胀成 32 B，降序重排省下 152.6 MiB",
+  "subtitle": "x86-64 LP64 自然对齐要求 offset % align == 0，末尾补齐至 max_align 的整数倍",
+  "badge": "布局剖面",
+  "panels": [
+    {
+      "label": "(a) 乱序 struct（DataSize=25 B, Size=32 B, Padding=17 B 占 53.1%）",
+      "replicas": [
+        {
+          "label": "Unordered",
+          "role": "32 B / 8 B align",
+          "icon": "server",
+          "tone": "rose",
+          "commit_idx": 8,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "a(1B)",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 1,
+              "cmd": "pad(7B)",
+              "state": "conflict"
+            },
+            {
+              "idx": 3,
+              "term": 8,
+              "cmd": "b(8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 16,
+              "cmd": "c(1B)",
+              "state": "committed"
+            },
+            {
+              "idx": 5,
+              "term": 17,
+              "cmd": "pad(3B)",
+              "state": "conflict"
+            },
+            {
+              "idx": 6,
+              "term": 20,
+              "cmd": "d(4B)",
+              "state": "committed"
+            },
+            {
+              "idx": 7,
+              "term": 24,
+              "cmd": "e(1B)",
+              "state": "committed"
+            },
+            {
+              "idx": 8,
+              "term": 25,
+              "cmd": "tail(7B)",
+              "state": "conflict"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "(b) 按对齐降序 struct（DataSize=15 B, Size=16 B, Padding=1 B 占 6.2%）",
+      "replicas": [
+        {
+          "label": "Ordered",
+          "role": "16 B / 8 B align",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 6,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "b(8B)",
+              "state": "committed"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "d(4B)",
+              "state": "committed"
+            },
+            {
+              "idx": 3,
+              "term": 12,
+              "cmd": "a(1B)",
+              "state": "committed"
+            },
+            {
+              "idx": 4,
+              "term": 13,
+              "cmd": "c(1B)",
+              "state": "committed"
+            },
+            {
+              "idx": 5,
+              "term": 14,
+              "cmd": "e(1B)",
+              "state": "committed"
+            },
+            {
+              "idx": 6,
+              "term": 15,
+              "cmd": "tail(1B)",
+              "state": "pending"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "1,000 万元素数组从 320 MiB 降至 160 MiB（节省 152.6 MiB），来源：calc/01.py"
+}

@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ 对象模型四十年演进：从 Cfront 虚表到相对虚表与全程序去虚化",
+  "subtitle": "在严格二进制兼容性约束下，编译器如何一步步压榨对象空间与间接跳转开销",
+  "badge": "演进主线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "1983–1998",
+      "title": "Cfront → C++98 虚表奠基",
+      "problem": "动态多态需在零运行期元对象系统前提下实现接近 C 的分发速度",
+      "breakthrough": "确立每对象单 vptr + 每类虚函数表 + 多继承次虚表偏移模型",
+      "new_pain": "各家编译器布局与修饰名互不兼容，二进制库无法跨编译器链接",
+      "tone": "slate"
+    },
+    {
+      "era": "2001",
+      "title": "Itanium C++ ABI 定型",
+      "problem": "Linux/Unix 急需统一 64 位跨编译器 C++ 二进制接口规范",
+      "breakthrough": "标准化 DataSize 尾填复用、VTT 构造虚表、Key Function 与 _Z 名称修饰",
+      "new_pain": "64 位绝对指针虚表进入 .data.rel.ro，引发大量 PIC 重定位与 CoW 脏页",
+      "tone": "blue"
+    },
+    {
+      "era": "2011–2020",
+      "title": "final 与 [[no_unique_address]]",
+      "problem": "传统 EBO 需借继承写模板包装类，多态调用受跨 TU 盲区阻断内联",
+      "breakthrough": "C++11 final 允许前端静态去虚化；C++20 属性实现成员级零字节空类型",
+      "new_pain": "Itanium 与 MSVC 对嵌套同类型空成员布局存在细微 ABI 分叉（#136685）",
+      "tone": "green"
+    },
+    {
+      "era": "2020–2026",
+      "title": "Relative VTables + WPD/SampleFDO",
+      "problem": "大规模多进程服务与移动端难以承受海量 .data.rel.ro 脏页与间接跳转失误",
+      "breakthrough": "Clang 32 位相对虚表进 .rodata，叠加 LTO 全程序去虚化与虚表画像",
+      "new_pain": "新 ABI 需全程序重编并严防负偏移假定残留（如 LLVM #241261）",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：Itanium C++ ABI 规范；Clang/LLVM 23.1.8 与 GCC 16.2.0 源码演进"
+}

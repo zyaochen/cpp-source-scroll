@@ -1,0 +1,102 @@
+{
+  "type": "spacetime",
+  "title": "多继承经次虚表与非虚拟 Thunk 用单条 sub 指令修正 this 指针",
+  "subtitle": "struct M : A1(16 B), A2(16 B) 经 A2* 指针调用覆写方法 M::g() 的零栈帧尾跳转时序",
+  "badge": "Thunk 调用时序",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "caller",
+      "label": "调用方",
+      "role": "A2* p = &m + 16",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "vtab",
+      "label": "次虚表",
+      "role": "M-in-A2 VTable",
+      "tone": "blue",
+      "icon": "crown"
+    },
+    {
+      "id": "thunk",
+      "label": "Non-virtual Thunk",
+      "role": "_ZThn16_N1M1gEv",
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "target",
+      "label": "M::g(M* this)",
+      "role": "完整对象 &m",
+      "tone": "green",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "thunk",
+      "t": 3.0,
+      "kind": "dot",
+      "label": "sub rdi, 16",
+      "tone": "amber"
+    },
+    {
+      "node": "target",
+      "t": 5.0,
+      "kind": "dot",
+      "label": "执行 M::g 业务逻辑",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "caller",
+      "to": "vtab",
+      "t1": 0.6,
+      "t2": 1.8,
+      "label": "load vptr = *(p + 0)",
+      "mono": true,
+      "tone": "blue"
+    },
+    {
+      "from": "vtab",
+      "to": "thunk",
+      "t1": 2.0,
+      "t2": 2.8,
+      "label": "call *(vptr + slot_g)",
+      "mono": true,
+      "tone": "amber"
+    },
+    {
+      "from": "thunk",
+      "to": "target",
+      "t1": 3.2,
+      "t2": 4.4,
+      "label": "jmp M::g（无新栈帧）",
+      "mono": true,
+      "tone": "green"
+    },
+    {
+      "from": "target",
+      "to": "caller",
+      "t1": 5.2,
+      "t2": 6.4,
+      "label": "ret 直接返回调用方",
+      "mono": true,
+      "tone": "slate"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "thunk",
+      "t": 3.5,
+      "text": "次虚表内 offset_to_top = -16；Thunk 用单条 sub + jmp 完成 this 回调，无额外 call/ret。",
+      "side": "bottom",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：clang/lib/AST/VTableBuilder.cpp:1068 AddThunk / 1288 ComputeThisAdjustment"
+}

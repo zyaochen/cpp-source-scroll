@@ -1,0 +1,67 @@
+{
+  "type": "decision_tree",
+  "title": "Key Function 决定虚表归属哪个目标文件，隐藏可见性极易触发链接失败",
+  "subtitle": "Itanium ABI §5.2.3：类内声明的首个非内联非纯虚成员函数即为 Key Function",
+  "badge": "链接符号决策",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "多态类是否存在 out-of-line Key Function？"
+    },
+    {
+      "id": "o_weak",
+      "kind": "recommend",
+      "label": "全 TU 发射 COMDAT 弱虚表",
+      "detail": "每个引用该类的 .o 都生成 _ZTV/_ZTI，靠链接器合并（增大 .o 与链接耗时）",
+      "tone": "amber"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "启用 -fvisibility=hidden 时，类本身是否标注 visibility(\"default\")？"
+    },
+    {
+      "id": "o_good",
+      "kind": "recommend",
+      "label": "单一 .o 强符号导出（最佳实践）",
+      "detail": "零重复发射，LLVM Coding Standards 要求多态基类在 .cpp 放虚方法锚点",
+      "tone": "green"
+    },
+    {
+      "id": "o_err",
+      "kind": "recommend",
+      "label": "跨 DSO 报 undefined reference to vtable",
+      "detail": "仅导出 Key Function 未导出类时 _ZTV 仍为 hidden（LLVM #74721）",
+      "tone": "rose"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_weak",
+      "label": "否（全内联/纯虚/模板）",
+      "tone": "amber"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "是",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_good",
+      "label": "是（类级导出）",
+      "tone": "green"
+    },
+    {
+      "from": "q2",
+      "to": "o_err",
+      "label": "否（仅导出单个成员函数）",
+      "tone": "rose"
+    }
+  ],
+  "note": "来源：RecordLayoutBuilder.cpp:3478；lld.llvm.org/missingkeyfunction；llvm/llvm-project#74721"
+}
