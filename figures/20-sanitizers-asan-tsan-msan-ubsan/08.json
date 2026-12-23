@@ -1,0 +1,91 @@
+{
+  "type": "decision_tree",
+  "title": "CI 与生产环境 Sanitizer 分层布防决策树",
+  "subtitle": "按开销预算把 ASan、UBSan、MSan、TSan、HWASan 与 GWP-ASan 精准放到对应流水线",
+  "badge": "Sanitizer 布防",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "目标环境是否为面向真实线上流量的生产集群（CPU 预算 < 2%）？"
+    },
+    {
+      "id": "o_prod",
+      "kind": "recommend",
+      "label": "开启 GWP-ASan（抽样 1/1000）+ UBSan minimal + libc++ Hardening",
+      "detail": "CPU 与内存开销仅 ~1%–2%，严禁把完整 ASan/TSan 带入特权生产环境（防 #220925）",
+      "tone": "green"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "是否为每次 PR 提交必跑的快速 CI 门禁（要求 < 10 分钟反馈）？"
+    },
+    {
+      "id": "o_pr",
+      "kind": "recommend",
+      "label": "必跑 -fsanitize=address,undefined -fno-sanitize-recover=all（ARM64 可选 HWASan）",
+      "detail": "2x 开销拦截 90% 堆/栈越界、UAF、泄漏与算术 UB",
+      "tone": "blue"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "是否为夜间深度回归或面向外部不可信输入的协议解析器？"
+    },
+    {
+      "id": "o_night",
+      "kind": "recommend",
+      "label": "夜间跑 TSan（+detect_deadlocks=1）+ MSan（全插桩依赖）+ libFuzzer 持续模糊",
+      "detail": "彻底清剿隐蔽数据竞争、未初始化读与畸形报文漏洞",
+      "tone": "amber"
+    },
+    {
+      "id": "o_dbg",
+      "kind": "recommend",
+      "label": "本地排障按症状直选：崩堆开 ASan、偶发乱值开 MSan、并发诡异开 TSan",
+      "detail": "绝不靠肉眼硬看代码猜内存踩踏",
+      "tone": "slate"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_prod",
+      "label": "是（生产线上）",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（测试/CI/开发）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_pr",
+      "label": "是（PR 门禁）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "否",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "o_night",
+      "label": "是（夜间/边界解析）",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "o_dbg",
+      "label": "否（单点排障）",
+      "tone": "slate"
+    }
+  ],
+  "note": "来源：calc/20.py；LLVM Sanitizer 文档与 OSS-Fuzz 最佳实践"
+}

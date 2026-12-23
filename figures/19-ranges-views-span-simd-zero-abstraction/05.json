@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "Ranges 并非无条件零开销：四类常见「抽象泄漏」边界与编译器真实表现",
+  "subtitle": "读懂何时 Views 会让编译时间翻倍或退化出比手写循环更差的代码",
+  "badge": "零开销边界",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "抽象边界问题",
+  "columns": [
+    "触发原因",
+    "实际性能 / 编译代价",
+    "工程正确做法"
+  ],
+  "rows": [
+    {
+      "name": "filter_view 阻断 SIMD",
+      "subtitle": "不可预测数据相关分支",
+      "badge": "无法向量化",
+      "tone": "amber",
+      "cells": [
+        "循环内含条件跳过，步长与趟数运行期动态变化",
+        "LoopVectorize 难以生成满速 AVX2 代码，且 -O0 极慢",
+        "极热数值过滤改用无分支掩码写入或压缩 SIMD 内核"
+      ]
+    },
+    {
+      "name": "深层嵌套视图编译膨胀",
+      "subtitle": "5+ 层管道模板类型",
+      "badge": "Sema 耗时↑",
+      "tone": "rose",
+      "cells": [
+        "每叠一层 | 适配器就包裹一层深模板类与概念约束检查",
+        "Debug (-O0) 下单次迭代穿越 6 层虚/小函数调用慢 10x",
+        "复杂多步变换适度切分或对热点数值循环保持简单 span 迭代"
+      ]
+    },
+    {
+      "name": "join_view / 嵌套维度",
+      "subtitle": "双层状态机迭代",
+      "badge": "分支开销↑",
+      "tone": "amber",
+      "cells": [
+        "每次 ++it 都要判断内层范围是否到尾再切外层范围",
+        "额外分支打断指令流水线，不如手写双层 for 简洁高效",
+        "标准库优化（如 segmented iterators）未覆盖处用双层 for"
+      ]
+    },
+    {
+      "name": "std::views::all 悬垂",
+      "subtitle": "对右值临时容器建视图",
+      "badge": "编译期拦截",
+      "tone": "green",
+      "cells": [
+        "对非 owning 临时容器取视图易产生悬垂指针",
+        "C++20 用 borrowed_range 与 std::ranges::dangling 在编译期拦截",
+        "视图参数按值传递 std::span / string_view，不存长期成员"
+      ]
+    }
+  ],
+  "note": "来源：ISO C++20/23 [ranges]；libcxx/include/__ranges/"
+}

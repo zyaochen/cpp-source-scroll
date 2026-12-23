@@ -1,0 +1,51 @@
+{
+  "type": "log_tape",
+  "title": "Fuzzing 黄金铁三角：libFuzzer 覆盖率引导 + ASan/UBSan + 语料库持续挖掘深层漏洞",
+  "subtitle": "一条 -fsanitize=fuzzer,address,undefined 让边界解析器每秒自测数万畸形报文",
+  "badge": "Fuzz 铁三角",
+  "panels": [
+    {
+      "label": "(a) LLVMFuzzerTestOneInput 闭环反馈引擎",
+      "replicas": [
+        {
+          "label": "覆盖率引导模糊",
+          "role": "数万次/秒自动变异",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "变异输入",
+              "state": "ok",
+              "note": "语料库种子"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "边覆盖插桩",
+              "state": "ok",
+              "note": "发现新路径"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "ASan+UBSan",
+              "state": "ok",
+              "note": "即时抓越界"
+            },
+            {
+              "idx": 4,
+              "term": 4,
+              "cmd": "最小化崩溃",
+              "state": "conflict",
+              "note": "落盘复现样本"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：LLVM libFuzzer Documentation；OSS-Fuzz 十年十万级 C/C++ 漏洞挖掘实践"
+}

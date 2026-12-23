@@ -113,6 +113,14 @@ C++20 发布后最大的社区槽点是「标准只给了低层协程组装积�
 - 原生结构化并发与取消传播：任何子任务失败或外部触发 `stop_token` 取消，整个父作用域 `when_all` / `async_scope` 自动按结构化树向上下游安全收敛，绝不留下游离后台僵尸任务。
 - 与 C++20 协程完美互补而非取代：P2300 的 Sender 天然可直接 `co_await`——在现代 C++26 架构里，底层高性能并发库、io_uring 与 GPU 异构调度器用 `std::execution`（如参考实现 NVIDIA `stdexec` [[15]](https://github.com/NVIDIA/stdexec)）写成零堆分配引擎，而上层复杂业务编排依然用 `co_await` 写出最清爽的直线同步代码。
 
+### 3.3 协程与异常、取消及调试体验的真实工程边界
+
+在将 C++20 无栈协程大规模铺向生产之前，还有三项实战工程边界必须提前布防：
+
+1. 异常跨挂起点传播与 `unhandled_exception()`：当协程体内抛出未捕获异常时，编译器生成的包裹 `try/catch` 块会自动拦截并调用 `promise.unhandled_exception()`，通常在内部通过 `std::current_exception()` 把异常存入 `std::exception_ptr` 成员，随后经 `final_suspend` 唤醒父协程并在父协程的 `await_resume()` 里调用 `std::rethrow_exception()`。如 [CPP-14](./14-exceptions-zero-cost-unwind-dwarf.md) 所述，高频超时或连接断开错误切勿走协程异常传播，应让 `Task<std::expected<T, Error>>` 直接以值语义返回错误，将异常仅留给极罕见的致命故障。
+2. 异步取消与 `stop_token` 穿透：C++20 协程不会像旧式线程中断那样强行在任意字节处撕裂执行；安全取消必须依靠协作式 `std::stop_token`（或框架内置取消令牌）逐层穿透到底层 `epoll`/`io_uring` 挂起点，及时撤销内核监听句柄、恢复协程沿正常 RAII 路径析构局部变量并平稳收敛，绝不能在协程仍挂在内核回调队列里时强行调用 `handle.destroy()`，否则 I/O 完成回调唤醒已销毁句柄会立刻引发灾难性 UAF。
+3. 异步调用栈调试（Async Stack Traces）：由于无栈协程恢复时每次都是从事件循环顶层直接调用 `resume_fn()`，GDB/LLDB 里敲 `bt` 往往只能看到当前这一层协程函数和底层的 `epoll_wait`，丢失了「究竟是哪个父协程一路 `co_await` 调到这里」的完整异步血缘链。现代生产框架（如 Folly.coro）会在每个 `promise_type` 里串联一条极轻量的 `AsyncStackFrame` 双向链表指针（仅 16–24 B），配合 LLDB Python 扩展脚本即可在 coredump 离线排查时完整还原出跨 20 层异步 RPC 的逻辑调用栈；同时开启编译器 `-fno-omit-frame-pointer` 并记录每一层挂起时的协程创建源位置（`std::source_location::current()`），能让异步恢复节点与底层 `io_uring` 回调栈帧清晰衔接，极大缩短线上超时与资源泄漏故障的定界耗时。
+
 ![C++ 异步并发四大模型对照：回调地狱、有栈协程、C++20 无栈协程与 C++26 std::execution](assets/18-coroutines-frame-halos-sender-receiver/fig-05.svg)
 *图 18-05：异步回调、有栈 Fiber、C++20 无栈协程与 C++26 P2300 `std::execution` 在开销、组合性与痛点上的四维对照。*
 

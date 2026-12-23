@@ -1,0 +1,60 @@
+{
+  "type": "log_tape",
+  "title": "4096×4096 float 矩阵（64 MiB）遍历陷阱：layout_right 行主序 vs 跨列访问 16 倍缓存失配",
+  "subtitle": "stride-1 仅拉取 104 万条缓存行；stride-4096 暴涨至 1,677 万条（calc/19.py）",
+  "badge": "16 倍缓存差",
+  "panels": [
+    {
+      "label": "(a) 64 MiB float 矩阵（每 64 B 缓存行 16 个 float）的缓存行拉取次数",
+      "replicas": [
+        {
+          "label": "行主序 stride=1",
+          "role": "100% 空间局部性",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "1.05M 行",
+              "state": "ok",
+              "note": "硬件预取满载"
+            },
+            {
+              "idx": 2,
+              "term": 16,
+              "cmd": "AVX2 满速",
+              "state": "ok",
+              "note": "1.0x 基线"
+            }
+          ]
+        },
+        {
+          "label": "列跨步 4096",
+          "role": "16 KiB 步长冲突",
+          "icon": "warning",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 16,
+              "cmd": "16.78M 行",
+              "state": "conflict",
+              "note": "多 16 倍失配"
+            },
+            {
+              "idx": 2,
+              "term": 16,
+              "cmd": "L1 组冲突",
+              "state": "conflict",
+              "note": "预取彻底失效"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/19.py；C++23 std::layout_right (C/C++) vs std::layout_left (Fortran/BLAS)"
+}

@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "ASan 隔离区（Quarantine）如何靠「延迟复用」把 Use-After-Free 抓个现行",
+  "subtitle": "compiler-rt/lib/asan/asan_allocator.cpp 毒化 0xFD 并记录分配/释放/非法访问三组调用栈",
+  "badge": "UAF 捕获时序",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "app",
+      "label": "业务线程",
+      "role": "new → free → 读",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "alloc",
+      "label": "ASan Allocator",
+      "role": "Quarantine FIFO",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "shd",
+      "label": "1:8 Shadow",
+      "role": "0x00 → 0xFD",
+      "tone": "amber",
+      "icon": "crown"
+    },
+    {
+      "id": "rep",
+      "label": "ASan 报告器",
+      "role": "三栈精准还原",
+      "tone": "rose",
+      "icon": "warning"
+    }
+  ],
+  "events": [
+    {
+      "node": "alloc",
+      "t": 2.4,
+      "kind": "dot",
+      "label": "free() 不立即复用：押入 256 MiB 隔离队列并记释放栈",
+      "tone": "blue"
+    },
+    {
+      "node": "rep",
+      "t": 5.0,
+      "kind": "dot",
+      "label": "命中 0xFD：同时打印「非法读写栈 + 释放栈 + 分配栈」",
+      "tone": "rose"
+    }
+  ],
+  "messages": [
+    {
+      "from": "app",
+      "to": "alloc",
+      "t1": 0.6,
+      "t2": 1.4,
+      "label": "new Foo() → 记分配栈，清影子 0x00",
+      "mono": false,
+      "tone": "blue"
+    },
+    {
+      "from": "app",
+      "to": "shd",
+      "t1": 1.8,
+      "t2": 2.8,
+      "label": "delete p → 影子染毒 0xFD（Heap-Free）",
+      "mono": true,
+      "tone": "amber"
+    },
+    {
+      "from": "app",
+      "to": "rep",
+      "t1": 3.4,
+      "t2": 4.6,
+      "label": "再次读 p->x → 查影子 != 0 立刻熔断",
+      "mono": false,
+      "tone": "rose"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "alloc",
+      "t": 2.6,
+      "text": "如果 free 后立刻把地址复分配给新对象，悬垂指针读到的就是合法新内存（静默数据损坏）；Quarantine 延迟复用让 UAF 无处遁形！",
+      "side": "bottom",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：compiler-rt/lib/asan/asan_allocator.cpp；ASan Quarantine 机制"
+}

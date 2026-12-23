@@ -1,0 +1,44 @@
+{
+  "type": "log_tape",
+  "title": "ARM64 HWASan 与 MTE 硬件标签革新：指针高 8 位 TBI 将内存税从 2.5x 压至 1.15x",
+  "subtitle": "无需 32 B 巨型红区，每次分配给指针顶部和 16 B 颗粒影子同时贴上随机 8-bit Tag",
+  "badge": "硬件标签 HWASan",
+  "panels": [
+    {
+      "label": "(a) 64 位 ARM64 指针 TBI 布局与 1:16 标签比对",
+      "replicas": [
+        {
+          "label": "TBI 标签指针",
+          "role": "硬件忽略 bit 56..63",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 8,
+              "cmd": "Tag 0xA3",
+              "state": "ok",
+              "note": "bit 56..63"
+            },
+            {
+              "idx": 2,
+              "term": 56,
+              "cmd": "48位虚拟址",
+              "state": "ok",
+              "note": "MMU 透明访存"
+            },
+            {
+              "idx": 3,
+              "term": 16,
+              "cmd": "比对1:16表",
+              "state": "ok",
+              "note": "不等即 UAF/越界"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：compiler-rt/lib/hwasan/hwasan.cpp；ARMv8.5-A Memory Tagging Extension (MTE)"
+}

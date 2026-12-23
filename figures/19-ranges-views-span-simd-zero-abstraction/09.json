@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ 零开销数据抽象演进：从 STL 迭代器对到 C++20 Ranges、C++23 mdspan 与 C++26 std::simd",
+  "subtitle": "持续消灭裸指针与中间拷贝，同时把硬件数据布局显式化",
+  "badge": "演进路线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "1998–2014",
+      "title": "经典 STL 迭代器对时代",
+      "problem": "容器与算法解耦需要统一抽象，但 begin/end 成对传递易失配",
+      "breakthrough": "Stepanov 泛型算法框架确立零开销模板抽象范式",
+      "new_pain": "多步变换不得不反复分配中间 vector；数组接口退化为裸 (ptr, len)",
+      "tone": "slate"
+    },
+    {
+      "era": "2020",
+      "title": "C++20 Ranges 与 std::span",
+      "problem": "需要可组合的惰性管道、编译期概念报错与安全切片视图",
+      "breakthrough": "ranges:: 算法、views 管道（|）、borrowed_range 与 16 B span 入标",
+      "new_pain": "缺少 ranges::to 收尾、zip/chunk 视图与多维数组视图",
+      "tone": "blue"
+    },
+    {
+      "era": "2023",
+      "title": "C++23 ranges::to 与 mdspan",
+      "problem": "科学计算/AI 张量与流式管道收口仍缺标准设施",
+      "breakthrough": "补全 ranges::to、views::zip/chunk/enumerate 与零拷贝多维 std::mdspan",
+      "new_pain": "跨平台显式 SIMD 仍依赖第三方库或平台宏分支",
+      "tone": "amber"
+    },
+    {
+      "era": "2026",
+      "title": "C++26 std::simd 与视图加固",
+      "problem": "自动向量化脆弱且边界检查与性能难两全",
+      "breakthrough": "std::simd (P1928R15) 正式入标；libc++ 同步完成算法向量化与视图加固",
+      "new_pain": "深层泛型管道在 Debug 模式的编译与单步调试体验仍需工具链演进",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：ISO C++20/23/26 标准演进（P0896R4 Ranges、P0009R18 mdspan、P1928R15 std::simd）"
+}

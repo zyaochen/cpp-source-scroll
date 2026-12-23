@@ -1,0 +1,83 @@
+{
+  "type": "log_tape",
+  "title": "C++26 std::simd（P1928R15）与标准并行算法：把显式跨平台向量化带入标准库",
+  "subtitle": "告别手写互不兼容的 _mm256_* 与 vld1q_* 内联指令，一份源码编译 AVX2/AVX-512/NEON",
+  "badge": "C++26 SIMD",
+  "panels": [
+    {
+      "label": "(a) 三代 C++ 向量化编程形态对照",
+      "replicas": [
+        {
+          "label": "手写 Intrinsics",
+          "role": "强绑指令集",
+          "icon": "warning",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "_mm256_fm",
+              "state": "pending",
+              "note": "仅 x86 AVX2"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "#ifdef 维护",
+              "state": "conflict",
+              "note": "ARM 重写一套"
+            }
+          ]
+        },
+        {
+          "label": "自动向量化",
+          "role": "易被别名阻断",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "LoopVec",
+              "state": "ok",
+              "note": "简单循环极佳"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "脆弱退化",
+              "state": "pending",
+              "note": "须查 -Rpass"
+            }
+          ]
+        },
+        {
+          "label": "C++26 std::simd",
+          "role": "便携显式 SIMD",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 8,
+              "cmd": "simd<f32>",
+              "state": "ok",
+              "note": "自动匹配位宽"
+            },
+            {
+              "idx": 2,
+              "term": 16,
+              "cmd": "跨架构编译",
+              "state": "ok",
+              "note": "AVX/NEON/RVV"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：ISO C++26 P1928R15 (std::simd)；Google Highway 便携 SIMD 库"
+}

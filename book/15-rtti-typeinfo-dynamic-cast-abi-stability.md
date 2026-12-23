@@ -105,7 +105,9 @@ extern "C" void* __dynamic_cast(
 
 此外，针对内部可全量源码统编的大型 Monorepo（单一代码仓），业界还流行「Live at Head」策略：全仓锁死单一 Clang/LLVM 与 libc++ 版本并随主干持续滚动升级，因此不再受制于跨发行版二进制 ABI 冻结，可以直接开启 `_LIBCPP_ABI_UNSTABLE`（ABI v2）与 `[[clang::trivial_abi]]`，同时把 `std::unique_ptr` 放进寄存器传递、精简 `std::string` 与 `std::shared_ptr` 布局，把标准库自身的性能潜力释放到极致。两种路线并无优劣之分，关键在于团队必须诚实识别自己的交付物究竟是「全量可控源码的内部服务」，还是「必须兼容任意下游编译器的二进制 SDK」。
 
-理解二进制 ABI 冻结还有一个极其实用的工程副产品：在设计自家基础库公共头文件时，任何放进 `class` 体内的私有成员变量、`inline` 函数体或模板参数列表，实质上都在你发布第一个 `.so` 版本的那一刻被永久焊进了下游二进制里。如果某个核心基础类将来必然要增删私有字段、替换内部缓存结构或切换第三方依赖，经典的 Pimpl（Pointer to Implementation，把所有私有字段藏在堆上独立 `struct Impl` 并只对外暴露一根 `std::unique_ptr<Impl>` 指针）或纯虚接口工厂模式，虽然每次构造多一次小堆分配，却能换来长达十年的零破坏二进制向后兼容——这正是 Qt、LLVM 与大型数据库客户端库跨越数代编译器仍能保持平滑升级的底层工程智慧。
+理解二进制 ABI 冻结还有一个极其实用的工程副产品：在设计自家基础库公共头文件时，任何放进 `class` 体内的私有成员变量、`inline` 函数体或模板参数列表，实质上都在你发布第一个 `.so` 版本的那一刻被永久焊进了下游二进制里。如果某个核心基础类将来必然要增删私有字段、替换内部缓存结构或切换第三方依赖，经典的 Pimpl（Pointer to Implementation，把所有私有字段藏在堆上独立 `struct Impl` 并只对外暴露一根 `std::unique_ptr<Impl>` 指针）或纯虚接口工厂模式，虽然每次构造多一次小堆分配，却能换来长达十年的零破坏二进制向后兼容——这正是 Qt、LLVM 与大型数据库客户端库跨越数代编译器仍能保持平滑升级的底层工程智慧。对于对堆分配极度敏感的嵌入式或底层库，还可以演进为「Fast Pimpl（在栈上预留定长 `alignas(MaxAlign) std::byte storage_[N]` 缓冲区并通过 placement new 原地构造 `Impl`）」，在保持类头尺寸固定、零外部头文件依赖的同时省去堆分配开销，但需在 `.cpp` 内部写 `static_assert(sizeof(Impl) <= N && alignof(Impl) <= MaxAlign)` 严格看守缓冲区边界。
+
+另一条常被忽视的 ABI 治理红线是标准库混链：哪怕你的业务代码只用到了一个看似人畜无害的 `std::string` 或 `std::vector`，只要主程序使用 GCC `libstdc++` 编译而某个第三方 `.a`/`.so` 使用 LLVM `libc++`（或旧版 `_GLIBCXX_USE_CXX11_ABI=0`）编译，两者在传递这些类型时就会因为 `std::__1::basic_string` 与 `std::__cxx11::basic_string` 符号名与字节布局截然不同而立刻在链接期失败或运行期踩踏堆内存。在多团队协同研发中，把编译器主版本、标准库实现与 ABI 宏写入顶层构建工具链锁文件，并配合 `abidiff` 在每次发版前对核心动态库做自动化的二进制导出符号与类布局比对，是杜绝此类隐蔽 ABI 破坏灾难的唯一可靠护城河。
 
 ![二进制 ABI 冻结的沉重代价：std::regex、std::unordered_map 与 libstdc++/libc++ 应对路线](assets/15-rtti-typeinfo-dynamic-cast-abi-stability/fig-05.svg)
 *图 15-05：libstdc++ 双 ABI、libc++ `std::__1`、`std::unordered_map` 与 `std::regex` 的 ABI 锁死代价与绕过方案对照。*

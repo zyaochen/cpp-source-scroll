@@ -1,0 +1,90 @@
+{
+  "type": "log_tape",
+  "title": "std::span 与 std::mdspan 内存布局：16 B 动态视图、8 B 静态视图与零拷贝多维张量",
+  "subtitle": "告别 (const T* ptr, size_t len) 裸指针参数对，按值双寄存器零开销传参（calc/19.py）",
+  "badge": "span / mdspan",
+  "panels": [
+    {
+      "label": "(a) std::span 动态/静态范围与 C++23 std::mdspan 布局策略组件",
+      "replicas": [
+        {
+          "label": "span<T> (16 B)",
+          "role": "rdi + rsi 传参",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "T* data_",
+              "state": "ok",
+              "note": "8 B 裸指针"
+            },
+            {
+              "idx": 2,
+              "term": 8,
+              "cmd": "size_t n_",
+              "state": "ok",
+              "note": "8 B 长度"
+            }
+          ]
+        },
+        {
+          "label": "span<T,64> (8B)",
+          "role": "静态定长零开销",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "T* data_",
+              "state": "ok",
+              "note": "仅 8 B 指针"
+            },
+            {
+              "idx": 2,
+              "term": 64,
+              "cmd": "编译期 64",
+              "state": "ok",
+              "note": "0 B 长度槽"
+            }
+          ]
+        },
+        {
+          "label": "C++23 mdspan",
+          "role": "四正交策略组合",
+          "icon": "server",
+          "tone": "amber",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "extents",
+              "state": "ok",
+              "note": "动/静维度"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "layout_*",
+              "state": "ok",
+              "note": "行/列/步长"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "accessor",
+              "state": "ok",
+              "note": "对齐/原子访存"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/19.py；ISO C++20 std::span；ISO C++23 std::mdspan (P0009R18)"
+}

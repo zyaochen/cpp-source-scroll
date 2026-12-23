@@ -1,0 +1,83 @@
+{
+  "type": "matrix_diff",
+  "title": "LLVM Sanitizer 家族六大工具成本与战场矩阵（calc/20.py 实算）",
+  "subtitle": "从可常驻线上的 1% 开销 GWP-ASan/UBSan-minimal，到 CI 必跑的 ASan/MSan/TSan",
+  "badge": "Sanitizer 矩阵",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "Sanitizer 工具",
+  "columns": [
+    "CPU / 内存倍数",
+    "底层捕获机理与专长",
+    "最佳部署战场"
+  ],
+  "rows": [
+    {
+      "name": "UBSan (minimal)",
+      "subtitle": "未定义行为检测",
+      "badge": "1.05x 极轻",
+      "tone": "green",
+      "cells": [
+        "~1.05x CPU / ~1.02x RAM",
+        "编译期在算术/移位/空指针/转型前插轻量守卫",
+        "CI 全量必开；minimal 运行时可直接上生产金丝雀"
+      ]
+    },
+    {
+      "name": "GWP-ASan",
+      "subtitle": "抽样生产堆卫兵",
+      "badge": "1.01x 线上",
+      "tone": "green",
+      "cells": [
+        "~1.01x CPU / ~1.01x RAM",
+        "按 1/1000 抽样把堆对象放进带 mprotect 不可读写页槽",
+        "生产集群全天候常驻，零感知捕获漏网堆越界与 UAF"
+      ]
+    },
+    {
+      "name": "HWASan (ARM64)",
+      "subtitle": "硬件 TBI 标签",
+      "badge": "1.25x 硬件",
+      "tone": "blue",
+      "cells": [
+        "~1.25x CPU / ~1.15x RAM",
+        "利用 ARM64 指针高 8 位 TBI 存随机标签，1:16 影子内存",
+        "ARM64 服务端、Android 与长跑灰测（告别 ASan 2.5x RAM）"
+      ]
+    },
+    {
+      "name": "ASan + LSan",
+      "subtitle": "堆/栈/全局越界+UAF",
+      "badge": "2.0x CI 主力",
+      "tone": "blue",
+      "cells": [
+        "~2.00x CPU / ~2.50x RAM",
+        "1:8 影子内存 + 32 B 红区 + 256 MiB 延迟隔离区",
+        "全量单测、集成测试与 libFuzzer 模糊测试铁三角"
+      ]
+    },
+    {
+      "name": "MSan",
+      "subtitle": "未初始化内存读",
+      "badge": "3.0x 全链编译",
+      "tone": "amber",
+      "cells": [
+        "~3.00x CPU / ~2.50x RAM",
+        "1:1 逐位影子内存追踪未初始化源头（Origin Tracking）",
+        "须连同 libc++ 等全部依赖用 MSan 编译防误报"
+      ]
+    },
+    {
+      "name": "TSan v3",
+      "subtitle": "数据竞争与死锁",
+      "badge": "6.0x 并发专杀",
+      "tone": "rose",
+      "cells": [
+        "~6.00x CPU / ~5.00x RAM",
+        "向量时钟 + 4 槽历史访问影子单元 + 锁序图",
+        "夜间并发压测 CI，精准定位 x86 掩盖的数据竞争"
+      ]
+    }
+  ],
+  "note": "来源：calc/20.py；LLVM compiler-rt/lib/{asan,hwasan,msan,tsan,ubsan,gwp_asan}"
+}

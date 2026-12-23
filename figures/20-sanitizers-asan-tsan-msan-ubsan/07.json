@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "Sanitizer 运行时安全、死锁检测与调试集成的三起真实上游记录复盘（2026）",
+  "subtitle": "全部来自 llvm/llvm-project 公开 Issue/PR，提醒切勿误将测试期 Sanitizer 带进特权生产二进制",
+  "badge": "公开事故",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游记录编号",
+  "columns": [
+    "触发场景与现象",
+    "底层机理与根因",
+    "工程安全纪律"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #220925",
+      "subtitle": "2026-09 · UBSan 特权日志路径",
+      "badge": "提权安全隐患",
+      "tone": "rose",
+      "cells": [
+        "带完整 UBSan 运行时的 setuid 特权程序接受环境变量控制 log_path 写任意文件",
+        "sanitizer_common 解析 UBSAN_OPTIONS=log_path 时未屏蔽特权进程环境输入",
+        "严禁把带调试期完整 Sanitizer 运行时的二进制部署为特权生产程序"
+      ]
+    },
+    {
+      "name": "LLVM #212748",
+      "subtitle": "2026-07 · TSan 独立死锁检测",
+      "badge": "锁序图回归",
+      "tone": "blue",
+      "cells": [
+        "上游复活 TSan 内置的独立死锁检测器（detect_deadlocks=1）",
+        "维护动态有向锁获取顺序图，即使运行期未实际撞死锁也能提前预警 AB-BA 环",
+        "CI 夜间并发套件开启 TSAN_OPTIONS=detect_deadlocks=1 提前捕环"
+      ]
+    },
+    {
+      "name": "LLVM #238465",
+      "subtitle": "2026-11 · LLDB Sanitizer 插件",
+      "badge": "调试回调崩",
+      "tone": "amber",
+      "cells": [
+        "LLDB 调试带 ASan/TSan 的目标在断点回调期间触发插件生命周期崩溃",
+        "InstrumentationRuntime 插件对象在断点回调中缺少强引用保活",
+        "使用与编译器同源主版本的 LLDB/GDB 调试 Sanitizer 目标"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#220925、#212748、#238465"
+}

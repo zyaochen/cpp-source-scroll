@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "libc++ Ranges、mdspan 与视图边界的三起真实上游缺陷与优化复盘（2026）",
+  "subtitle": "全部来自 llvm/llvm-project 公开 Issue/PR",
+  "badge": "公开事故",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游记录编号",
+  "columns": [
+    "触发场景与现象",
+    "底层根因与改进",
+    "工程启示"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #254196",
+      "subtitle": "2026-12 · libc++ mdspan 溢出",
+      "badge": "零维尺寸溢出",
+      "tone": "rose",
+      "cells": [
+        "std::mdspan 在包含零尺寸维度（zero-sized extents）时触发边界算术溢出",
+        "layout 映射在计算最大可寻址偏移时未对 0 维度做短路守卫",
+        "空张量/0 行矩阵边界必入单测，开启 UBSan 拦截索引算术溢出"
+      ]
+    },
+    {
+      "name": "LLVM #250938/#240381",
+      "subtitle": "2026-11/12 · ranges 算法加速",
+      "badge": "SIMD 向量化提速",
+      "tone": "green",
+      "cells": [
+        "早先 libc++ 的 ranges::search 与 ranges::min/max 慢于传统 std:: 算法",
+        "上游为连续范围与分段迭代器补齐向量化特化，消除抽象性能落差",
+        "升级新版本标准库即可白嫖 ranges:: 算法底层 SIMD 优化"
+      ]
+    },
+    {
+      "name": "LLVM #237594",
+      "subtitle": "2026-10 · views::drop/take",
+      "badge": "noexcept 缺失",
+      "tone": "amber",
+      "cells": [
+        "对 std::string_view 使用 views::drop / views::take 缺少 noexcept 标注",
+        "适配器泛型约束未对不抛异常的轻量借用视图传播条件 noexcept",
+        "热路径切片优先用原生 string_view::substr 或 span::subspan"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#254196、#250938、#240381、#237594"
+}

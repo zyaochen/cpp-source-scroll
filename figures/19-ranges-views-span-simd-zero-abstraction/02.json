@@ -1,0 +1,102 @@
+{
+  "type": "spacetime",
+  "title": "C++20 Ranges 惰性管道（|）拉取求值时序：零中间物化与 Sentinels 哨兵终止",
+  "subtitle": "每一轮 ++it 按需穿越 take → transform → filter → 底层连续数组，LLVM SROA 融合为单层循环",
+  "badge": "管道融合",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "loop",
+      "label": "for (auto v : pipe)",
+      "role": "消费端循环",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "tk",
+      "label": "take_view(1000)",
+      "role": "计数哨兵",
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "tr",
+      "label": "transform_view",
+      "role": "内联投影 fn",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "fl",
+      "label": "filter_view",
+      "role": "跳过不匹配",
+      "tone": "amber",
+      "icon": "server"
+    }
+  ],
+  "events": [
+    {
+      "node": "fl",
+      "t": 2.4,
+      "kind": "dot",
+      "label": "filter_view::begin() 缓存首命中位置（非 const！）",
+      "tone": "amber"
+    },
+    {
+      "node": "tk",
+      "t": 5.0,
+      "kind": "dot",
+      "label": "满 1,000 项触发 default_sentinel 立刻终止",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "loop",
+      "to": "tk",
+      "t1": 0.6,
+      "t2": 1.4,
+      "label": "*it 解引用拉取下一个值",
+      "mono": true,
+      "tone": "slate"
+    },
+    {
+      "from": "tk",
+      "to": "tr",
+      "t1": 1.6,
+      "t2": 2.2,
+      "label": "检查剩余配额 > 0",
+      "mono": false,
+      "tone": "green"
+    },
+    {
+      "from": "tr",
+      "to": "fl",
+      "t1": 2.6,
+      "t2": 3.4,
+      "label": "向底层推进并执行谓词",
+      "mono": false,
+      "tone": "amber"
+    },
+    {
+      "from": "fl",
+      "to": "loop",
+      "t1": 3.8,
+      "t2": 4.8,
+      "label": "返回变换后的纯寄存器值",
+      "mono": false,
+      "tone": "blue"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "fl",
+      "t": 2.4,
+      "text": "为何 filter_view 不能按 const& 遍历？为了满足均摊 O(1) begin()，它内部缓存了首个匹配迭代器，导致 begin() 是非 const 成员！",
+      "side": "bottom",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：ISO C++20 [range.filter]；libcxx/include/__ranges/filter_view.h"
+}

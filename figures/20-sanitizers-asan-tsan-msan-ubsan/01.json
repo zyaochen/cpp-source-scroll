@@ -1,0 +1,81 @@
+{
+  "type": "log_tape",
+  "title": "AddressSanitizer (ASan) 1:8 影子内存映射：单条移位加指令 O(1) 截杀堆/栈越界与 UAF",
+  "subtitle": "compiler-rt/lib/asan/asan_mapping.h:21 — 每 8 B 应用内存对应 1 B Shadow（12.5% 比率）",
+  "badge": "ASan 影子内存",
+  "panels": [
+    {
+      "label": "(a) 应用地址 Addr → Shadow = (Addr >> 3) + 0x7fff8000 映射与毒化编码",
+      "replicas": [
+        {
+          "label": "应用堆/栈内存",
+          "role": "每块两侧插 32 B 红区",
+          "icon": "server",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "左红区 32B",
+              "state": "conflict",
+              "note": "Shadow=0xFA"
+            },
+            {
+              "idx": 2,
+              "term": 1,
+              "cmd": "合法对象",
+              "state": "ok",
+              "note": "Shadow=0x00"
+            },
+            {
+              "idx": 3,
+              "term": 2,
+              "cmd": "右红区 32B",
+              "state": "conflict",
+              "note": "Shadow=0xFA"
+            },
+            {
+              "idx": 4,
+              "term": 3,
+              "cmd": "释放隔离区",
+              "state": "conflict",
+              "note": "Shadow=0xFD"
+            }
+          ]
+        },
+        {
+          "label": "插桩指令检查",
+          "role": "每次访存前 3 条汇编",
+          "icon": "bolt",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "addr >> 3",
+              "state": "ok",
+              "note": "算影子偏移"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "cmp s, 0",
+              "state": "ok",
+              "note": "0 即合法放行"
+            },
+            {
+              "idx": 3,
+              "term": 3,
+              "cmd": "≠0 报毒死",
+              "state": "conflict",
+              "note": "秒打完整双栈"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：compiler-rt/lib/asan/asan_mapping.h:21；calc/20.py（16 GiB 应用映射 2 GiB 影子）"
+}

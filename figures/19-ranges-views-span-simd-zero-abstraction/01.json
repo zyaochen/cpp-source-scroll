@@ -1,0 +1,60 @@
+{
+  "type": "log_tape",
+  "title": "1,000 万元素三级流水线对比：急切中间 vector（76.29 MiB 堆）vs C++20 惰性 Ranges（0 B）",
+  "subtitle": "views::filter | transform | take(1000) 仅扫描 ~2,000 个元素即停，做功少 5,000 倍（calc/19.py）",
+  "badge": "惰性零拷贝",
+  "panels": [
+    {
+      "label": "(a) 1,000 万 uint64_t 过滤+变换+取前 1,000 项的资源消耗",
+      "replicas": [
+        {
+          "label": "急切多段 vector",
+          "role": "全扫 1,000 万",
+          "icon": "warning",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 76,
+              "cmd": "76.3 MiB",
+              "state": "conflict",
+              "note": "2次巨型堆分配"
+            },
+            {
+              "idx": 2,
+              "term": 10000,
+              "cmd": "全量扫描",
+              "state": "conflict",
+              "note": "做功多 5000x"
+            }
+          ]
+        },
+        {
+          "label": "惰性 Views 管道",
+          "role": "按需拉取短路",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 0,
+              "cmd": "0 B 堆内存",
+              "state": "ok",
+              "note": "零中间容器"
+            },
+            {
+              "idx": 2,
+              "term": 2,
+              "cmd": "扫 2000 项",
+              "state": "ok",
+              "note": "少 5,000 倍"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/19.py；libcxx/include/ranges；ISO C++20/23 <ranges>"
+}

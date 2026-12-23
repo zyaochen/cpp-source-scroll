@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "ThreadSanitizer v3 (TSan) 如何用向量时钟 + 4 槽影子单元零误报抓出数据竞争",
+  "subtitle": "compiler-rt/lib/tsan/rtl/tsan_rtl.cpp 追踪跨线程 Happens-Before 偏序关系",
+  "badge": "TSan v3 原理",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "t1",
+      "label": "线程 T1 (写)",
+      "role": "clock[1]=10",
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "sync",
+      "label": "Mutex / Atomic",
+      "role": "合并向量时钟",
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "cell",
+      "label": "4x Shadow Cell",
+      "role": "tid+epoch+rw",
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "t2",
+      "label": "线程 T2 (无锁读)",
+      "role": "clock[1]=4<10",
+      "tone": "rose",
+      "icon": "warning"
+    }
+  ],
+  "events": [
+    {
+      "node": "cell",
+      "t": 2.0,
+      "kind": "dot",
+      "label": "T1 写 x：往影子槽写入 (tid=1, epoch=10, WRITE)",
+      "tone": "blue"
+    },
+    {
+      "node": "t2",
+      "t": 4.8,
+      "kind": "dot",
+      "label": "T2 见 T1.epoch(10) > 本地已知(4) 且有写操作 → 实锤 Data Race！",
+      "tone": "rose"
+    }
+  ],
+  "messages": [
+    {
+      "from": "t1",
+      "to": "cell",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "记录无保护写事件到影子单元",
+      "mono": false,
+      "tone": "blue"
+    },
+    {
+      "from": "t2",
+      "to": "cell",
+      "t1": 2.8,
+      "t2": 3.8,
+      "label": "比对 T2 向量时钟与影子槽历史",
+      "mono": false,
+      "tone": "rose"
+    },
+    {
+      "from": "t1",
+      "to": "sync",
+      "t1": 4.0,
+      "t2": 4.4,
+      "label": "若经 release/acquire 同步则合并时钟免报",
+      "mono": false,
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "cell",
+      "t": 3.2,
+      "text": "TSan 按动态 Happens-Before 判定竞争，几乎零误报；哪怕在 x86-64 上也能抓出在 ARM64 才会崩溃的潜在数据竞争！",
+      "side": "bottom",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：compiler-rt/lib/tsan/rtl/tsan_rtl.cpp；TSan v3 (LLVM 14+ 架构重构)"
+}

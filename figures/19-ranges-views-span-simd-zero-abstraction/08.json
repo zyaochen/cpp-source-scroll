@@ -1,0 +1,91 @@
+{
+  "type": "decision_tree",
+  "title": "Ranges、span/mdspan 与显式 SIMD 选型决策树",
+  "subtitle": "在表达力、编译速度与极限吞吐之间划清零开销抽象边界",
+  "badge": "抽象选型",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "函数接口只需要只读/原地改写一段连续内存切片或多维数值数组？"
+    },
+    {
+      "id": "o_span",
+      "kind": "recommend",
+      "label": "无脑用 std::span<T>（一维）与 C++23 std::mdspan（多维）按值传参",
+      "detail": "16 B / 8 B 纯寄存器零开销，彻底告别 (ptr, len) 越界灾难",
+      "tone": "green"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "业务逻辑涉及多步过滤、映射、分页截断（如 take(N)）且含中间容器开销？"
+    },
+    {
+      "id": "o_ranges",
+      "kind": "recommend",
+      "label": "使用 C++20/23 Views 惰性管道 + C++23 ranges::to<vector>() 收尾",
+      "detail": "零中间堆分配、短路做功少 5,000 倍（注意管道控制在 3–4 层内）",
+      "tone": "blue"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "核心数值/编解码/向量检索循环需要榨干 100% AVX2/AVX-512/NEON 带宽？"
+    },
+    {
+      "id": "o_simd",
+      "kind": "recommend",
+      "label": "使用简单连续 span 循环（核验 -Rpass）或 Google Highway / C++26 std::simd",
+      "detail": "严格沿最内层 stride-1 连续维度遍历，避免 filter_view 阻断 SIMD",
+      "tone": "amber"
+    },
+    {
+      "id": "o_std",
+      "kind": "recommend",
+      "label": "标准排序/查找直接调 std::ranges::sort / search 兼享类型安全与库级 SIMD",
+      "detail": "支持投影参数（&User::score）无需手写繁琐比较 lambda",
+      "tone": "green"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_span",
+      "label": "是（连续内存/张量接口）",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（流式变换/算法）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_ranges",
+      "label": "是（多步惰性管道）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "否",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "o_simd",
+      "label": "是（极限数值 SIMD）",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "o_std",
+      "label": "否（通用算法）",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：calc/19.py；ISO C++20/23/26 Ranges, span, mdspan & std::simd"
+}

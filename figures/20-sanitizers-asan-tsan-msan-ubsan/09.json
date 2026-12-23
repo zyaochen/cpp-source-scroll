@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ 动态内存与并发检测二十年演进：从 20x 慢的 Valgrind 到 1% 生产 GWP-ASan 与 ARM MTE",
+  "subtitle": "从只能离线跑小用例的二进制翻译器，进化为全天候守护生产的硬件协同免疫系统",
+  "badge": "演进路线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "2002–2010",
+      "title": "Valgrind 动态二进制翻译",
+      "problem": "C/C++ 内存越界与泄漏极难定位，手工审计成本高昂",
+      "breakthrough": "Valgrind Memcheck 无需重编译即可精确抓越界与未初始化读",
+      "new_pain": "慢 20–50 倍且串行化多线程，大型服务端根本跑不动",
+      "tone": "slate"
+    },
+    {
+      "era": "2011–2016",
+      "title": "LLVM ASan/TSan/MSan/UBSan",
+      "problem": "需要能融入日常 CI 与模糊测试的编译期插桩方案",
+      "breakthrough": "1:8 影子内存与编译期插桩将开销压至 2–6 倍，引爆 OSS-Fuzz 革命",
+      "new_pain": "2.5x 内存占用仍无法上生产，ARM64 移动端内存吃紧",
+      "tone": "blue"
+    },
+    {
+      "era": "2018–2022",
+      "title": "GWP-ASan 与 HWASan 落地",
+      "problem": "CI 测不到的长尾生产流量依然会出现漏网 UAF 与堆越界",
+      "breakthrough": "GWP-ASan 1% 抽样常驻生产；HWASan 借 ARM64 TBI 省一半内存",
+      "new_pain": "纯软件插桩在每条访存仍有指令与代码膨胀代价",
+      "tone": "amber"
+    },
+    {
+      "era": "2023–2026",
+      "title": "ARMv8.5 MTE 与全链路分层免疫",
+      "problem": "如何在接近零开销下给生产 C++ 提供持续硬件级内存检测",
+      "breakthrough": "ARM MTE 把标签校验直接做进 CPU 访存管线，与 CI Sanitizer 形成闭环",
+      "new_pain": "内存安全治理还需叠加编译期标准库加固与 CFI（见 CPP-21）",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：Konstantin Serebryany (USENIX ATC 2012 ASan)；LLVM compiler-rt & ARM MTE 演进"
+}
