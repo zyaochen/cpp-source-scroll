@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "无锁编程三大经典暗礁：CAS 伪失败（weak vs strong）、ABA 问题与内存安全回收",
+  "subtitle": "为什么手写 Lock-Free 链表在压测半小时后必然触发 UAF 或逻辑错乱",
+  "badge": "无锁暗礁",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "t1",
+      "label": "线程 T1 (CAS)",
+      "role": "读 head=A, next=B",
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "t2",
+      "label": "线程 T2 (并发改)",
+      "role": "弹出 A、B 又压回 A",
+      "tone": "rose",
+      "icon": "warning"
+    },
+    {
+      "id": "cas",
+      "label": "CAS(head, A, B)",
+      "role": "地址相同误成功！",
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "recl",
+      "label": "Hazard Ptr / RCU",
+      "role": "C++26 延迟回收",
+      "tone": "green",
+      "icon": "crown"
+    }
+  ],
+  "events": [
+    {
+      "node": "cas",
+      "t": 3.4,
+      "kind": "dot",
+      "label": "ABA 命中：B 已被 free，head 指向悬垂内存！",
+      "tone": "rose"
+    },
+    {
+      "node": "recl",
+      "t": 5.2,
+      "kind": "dot",
+      "label": "带标签指针（Tagged Ptr）+ C++26 Hazard/RCU 根治",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "t1",
+      "to": "cas",
+      "t1": 0.6,
+      "t2": 1.4,
+      "label": "读 A->next == B 后被 OS 抢占暂停",
+      "mono": false,
+      "tone": "blue"
+    },
+    {
+      "from": "t2",
+      "to": "cas",
+      "t1": 1.6,
+      "t2": 2.8,
+      "label": "pop(A); pop(B); delete B; push(复用地址 A)",
+      "mono": true,
+      "tone": "rose"
+    },
+    {
+      "from": "cas",
+      "to": "recl",
+      "t1": 3.8,
+      "t2": 4.8,
+      "label": "用 64 位版本号防 ABA，用 RCU/Hazard 延后 delete",
+      "mono": false,
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "cas",
+      "t": 3.4,
+      "text": "在 ARM64 LL/SC (ldxr/stxr) 上 compare_exchange_weak 可能发生伪失败（spurious failure），因此在循环中优先用 weak，单次判定必须用 strong。",
+      "side": "bottom",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：ISO C++26 P2530R3 (Hazard Pointers) & P2545R4 (RCU)；ARMv8 LL/SC vs LSE"
+}

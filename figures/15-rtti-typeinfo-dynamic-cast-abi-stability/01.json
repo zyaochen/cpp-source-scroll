@@ -1,0 +1,83 @@
+{
+  "type": "log_tape",
+  "title": "1 亿次向下转型耗时对比：LLVM 风格枚举标签 isa<T>（0.6 ns）vs 深层多继承 dynamic_cast（38 ns）",
+  "subtitle": "菱形/深层多继承下 __dynamic_cast 的继承图 DFS 遍历慢 63.3 倍（calc/15.py）",
+  "badge": "转型开销",
+  "panels": [
+    {
+      "label": "(a) 1 亿次多态向下转型总耗时对照",
+      "replicas": [
+        {
+          "label": "LLVM isa<T>",
+          "role": "基线 1.0x（零 RTTI）",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 1,
+              "cmd": "0.6 ns",
+              "state": "ok",
+              "note": "1次L1+cmp"
+            },
+            {
+              "idx": 2,
+              "term": 60,
+              "cmd": "60.0 ms",
+              "state": "ok",
+              "note": "支持 -fno-rtti"
+            }
+          ]
+        },
+        {
+          "label": "单继承 cast",
+          "role": "慢 7.5x",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 5,
+              "cmd": "4.5 ns",
+              "state": "ok",
+              "note": "指针比对快路径"
+            },
+            {
+              "idx": 2,
+              "term": 450,
+              "cmd": "450 ms",
+              "state": "pending",
+              "note": "虚表+ABI调用"
+            }
+          ]
+        },
+        {
+          "label": "多继承/菱形",
+          "role": "慢 63.3x（DFS）",
+          "icon": "warning",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 38,
+              "cmd": "38.0 ns",
+              "state": "conflict",
+              "note": "继承图深搜"
+            },
+            {
+              "idx": 2,
+              "term": 3800,
+              "cmd": "3,800 ms",
+              "state": "conflict",
+              "note": "歧义校验"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/15.py；libcxxabi/src/private_typeinfo.cpp:913；libstdc++-v3/libsupc++/dyncast.cc:45"
+}

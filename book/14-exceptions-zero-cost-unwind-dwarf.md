@@ -83,7 +83,9 @@
 - 单线程无竞争时，一次 `throw` 约 3.5 us。
 - 当 32 个业务工作线程因为上游超时或恶意畸形报文并发抛出异常时，32 个核全部卡死在这把全局锁上排单队经由 `futex` 沉睡唤醒，单次异常尾延迟瞬间从 3.5 us 飙破 >80 us（>22 倍雪崩），整个服务吞吐暴跌且 `perf` 里满屏都是内核 `native_queued_spin_lock_slowpath` / `futex_wait`。
 
-这一困扰 C++ 服务端社区十余年的瓶颈，直到 glibc 2.35（2022 年）引入基于 RCU 思想的无锁动态对象查找接口 `_dl_find_object` [[9]](https://sourceware.org/glibc/wiki/Release/2.35) 以及新版 `libgcc`（`libgcc/unwind-dw2.c` [[8]](https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libgcc/unwind-dw2.c)）/ LLVM `libunwind` 对接该接口后才得以大幅缓解。但即便用上了新 glibc，DWARF 字节码解释与堆分配依然决定了 `throw` 绝不适合任何可能被外部流量频繁触发的热错误路径。
+这一困扰 C++ 服务端社区十余年的瓶颈，直到 glibc 2.35（2022 年）引入基于 RCU 思想的无锁动态对象查找接口 `_dl_find_object` [[9]](https://sourceware.org/glibc/wiki/Release/2.35) 以及新版 `libgcc`（`libgcc/unwind-dw2.c` [[8]](https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libgcc/unwind-dw2.c)）/ LLVM `libunwind` 对接该接口后才得以大幅缓解。但即便用上了新 glibc，DWARF 字节码解释、跨多层帧恢复寄存器以及 `__cxa_allocate_exception` 堆分配依然决定了 `throw` 绝不适合任何可能被外部流量频繁触发的热错误路径。此外，如果服务运行在较老的企业级 Linux 发行版（如 glibc 2.28/2.31）上而又短期无法升级基础镜像，静态链接关键高频库（减少动态加载 `.so` 数量）或将所有高频校验与 RPC 超时路径彻底迁出 `throw` 改走 `std::expected`，是生产消除并发异常锁雪崩最立竿见影的治本手段。
+
+另一个常被忽视的细节是 `std::exception_ptr`（`std::current_exception()` / `std::rethrow_exception()`）：它允许在工作线程捕获异常后将其安全跨线程传递回主线程或异步 `std::future` 重新抛出。其底层实现直接复用了 `__cxa_exception` 头部内建的原子引用计数 `referenceCount`，因此拷贝 `std::exception_ptr` 只是 O(1) 递增原子计数、无需深拷贝异常对象；但切记不要把 `std::current_exception()` 放进高频成功路径或每秒数万次的 RPC 失败回调中，因为每次创建并重新抛出依然要走完完整的两阶段栈展开。
 
 ![高并发多线程抛出异常的隐蔽雪崩：glibc dl_iterate_phdr 全局锁序列化](assets/14-exceptions-zero-cost-unwind-dwarf/fig-04.svg)
 *图 14-04：32 个工作线程并发 `throw` 争抢 glibc `dl_iterate_phdr` 全局锁导致尾延迟恶化 >22 倍的时序（来源：`calc/14.py`）。*

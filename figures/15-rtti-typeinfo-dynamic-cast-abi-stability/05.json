@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "二进制 ABI 冻结的沉重代价：std::regex、std::unordered_map 与 libstdc++/libc++ 应对路线",
+  "subtitle": "为什么 C++ 标准库连换一个更快的哈希表都要纠结十年",
+  "badge": "ABI 冻结困境",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "标准库与组件",
+  "columns": [
+    "历史布局包袱",
+    "工程实际代价",
+    "现代演进与绕过方案"
+  ],
+  "rows": [
+    {
+      "name": "libstdc++ 双 ABI",
+      "subtitle": "C++98 COW → C++11 SSO",
+      "badge": "__cxx11 内联域",
+      "tone": "amber",
+      "cells": [
+        "C++11 禁止写时拷贝 string 且要求 list::size O(1)",
+        "触发 2015 年全 Linux 生态剧痛级 _GLIBCXX_USE_CXX11_ABI 割裂",
+        "借 inline namespace __cxx11 改写修饰名在链接期硬隔离"
+      ]
+    },
+    {
+      "name": "libc++ ABI v1/v2",
+      "subtitle": "std::__1 内联命名空间",
+      "badge": "版本化隔离",
+      "tone": "blue",
+      "cells": [
+        "将全部标准符号放进 inline namespace std::__1",
+        "默认死守 ABI v1，无法在稳定版直接改 std::string/unique_ptr 布局",
+        "源码自建生态可开 _LIBCPP_ABI_UNSTABLE 尝鲜 v2 优化"
+      ]
+    },
+    {
+      "name": "std::unordered_map",
+      "subtitle": "节点式拉链哈希表",
+      "badge": "强制指针稳定",
+      "tone": "rose",
+      "cells": [
+        "标准要求桶接口 bucket_count 与插入后元素指针永不失效",
+        "天然锁死为单链表节点分配，缓存失配比开放寻址慢 3–5 倍",
+        "热路径改用 absl::flat_hash_map / boost::unordered_flat_map"
+      ]
+    },
+    {
+      "name": "std::regex",
+      "subtitle": "历史 NFA 状态机 ABI",
+      "badge": "性能永久锁死",
+      "tone": "slate",
+      "cells": [
+        "libstdc++/libc++ 早年定型的内部类布局写入公开头文件",
+        "因保 ABI 兼容性难以原地换成 DFA/SIMD 引擎，极慢且易栈溢出",
+        "生产文本匹配一律改用 RE2 / Hyperscan / CTRE"
+      ]
+    }
+  ],
+  "note": "来源：ISO C++ Paper P1863R1 (ABI - Now or Never)；GCC Dual ABI 文档；libc++ ABI Changelog"
+}

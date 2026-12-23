@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ RTTI 与 ABI 治理演进：从 1998 静态锁死到内联命名空间与 C++26 编译期反射",
+  "subtitle": "在守护二进制生态稳定与解锁现代数据结构性能之间艰难突围",
+  "badge": "演进路线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "1998–2011",
+      "title": "Itanium ABI 确立与标准库定型",
+      "problem": "各编译器虚表与 RTTI 互不兼容导致共享库碎片化",
+      "breakthrough": "Itanium ABI 统一 Linux/Unix 生态虚表、_ZTI 与 __dynamic_cast",
+      "new_pain": "早期 string COW 与 regex/unordered_map 布局被永久锁进 ABI",
+      "tone": "slate"
+    },
+    {
+      "era": "2015",
+      "title": "GCC 5 双 ABI 阵痛迁移",
+      "problem": "C++11 强制要求 SSO string 与 O(1) list::size 与旧 ABI 冲突",
+      "breakthrough": "以 inline namespace __cxx11 隔离新旧符号名，完成 Linux 大迁徙",
+      "new_pain": "漫长的双 ABI 混链灾难令 WG21 对破坏 ABI 谈虎色变",
+      "tone": "amber"
+    },
+    {
+      "era": "2020",
+      "title": "布拉格 ABI 大辩论（P1863R1）",
+      "problem": "保二进制兼容还是打破 ABI 给标准库提速 3–5 倍？",
+      "breakthrough": "委员会投票优先守护 ABI 稳定，推动新容器（flat_map）旁路演进",
+      "new_pain": "旧容器性能短板只能靠新类型（absl::flat_hash_map / std::flat_map）绕开",
+      "tone": "blue"
+    },
+    {
+      "era": "2024–2026",
+      "title": "非唯一 RTTI 与 C++26 P2996 反射",
+      "problem": "运行期 RTTI 信息匮乏且有体积与动态重定位税",
+      "breakthrough": "ARM64 非唯一 RTTI 加速冷启动；C++26 静态反射从源头取代大量 RTTI 用例",
+      "new_pain": "跨语言与长期二进制插件边界仍以 C ABI / 显式版本化句柄为王道",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：P1863R1 (Prague 2020 ABI Vote)；P2996R13 C++26 Static Reflection；ARM64 Non-Unique RTTI"
+}

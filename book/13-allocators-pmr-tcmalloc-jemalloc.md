@@ -100,8 +100,10 @@ Google 与 Linux 内核社区合作引入 rseq（Restartable Sequences，可重�
 Meta（Facebook）与 FreeBSD 等系统长期大规模依赖的 `jemalloc`（Jason Evans 经典设计论文 [[18]](https://people.freebsd.org/~jasone/jemalloc/bsdcan2006/jemalloc.pdf) 与开源实现 [[4]](https://github.com/jemalloc/jemalloc)），最强王牌在于极致的长期运行碎片控制与原生堆内存画像能力（`jeprof`）：
 
 - 精细 Size Class 几何分档压制内部碎片：如果分配器只按 2 的幂（16、32、...、1024、2048 B）切档，业务申请一个 1,032 B（1 KiB 载荷 + 8 B 头部）的对象会被向上取整到 2,048 B，白白浪费 1,016 B（内部碎片率高达 49.6%）。`jemalloc` 在每个 2 的幂区间内细切 4 个等差子档位（例如 1024、1152、1280、1536、1792、2048 B），申请 1,032 B 仅向上取整到 1,152 B，仅浪费 120 B（内部碎片率压至 10.4%，最坏情况严格收敛在 ~12.5% 以内，`calc/13.py`）。
-- 双阶衰减页归还（`dirty_decay_ms` / `muzzy_decay_ms`）：释放后的空闲页不会立刻调用昂贵的 `madvise(MADV_DONTNEED)` 引发内核 TLB Shootdown 风暴，而是先留在 `dirty` 池等待热复用；超过 `dirty_decay_ms`（默认 10 s）后批量通过 `madvise` 归还物理页帧给操作系统，显著压低长期运行 RSS。
-- 对比 Microsoft `mimalloc` [[16]](https://github.com/microsoft/mimalloc)：`mimalloc` 采用页级 Sharded Free-List 与专门针对跨线程释放（线程 A 分配、线程 B 释放）设计的无锁原子链表，在典型生产者—消费者队列模型下拥有极佳的缓存局部性与抗 RSS 漂移能力。
+- 双阶衰减页归还（`dirty_decay_ms` / `muzzy_decay_ms`）：释放后的空闲页不会立刻调用昂贵的 `madvise(MADV_DONTNEED)` 引发内核 TLB Shootdown 风暴，而是先留在 `dirty` 池等待热复用；超过 `dirty_decay_ms`（默认 10 s）后批量通过 `madvise` 归还物理页帧给操作系统，显著压低长期运行 RSS。在高并发低延迟容器里，适当把 `dirty_decay_ms` 调至 1,000–3,000 ms 并配合 `lg_tcache_max` 限制单线程缓存上限，可以在几乎不增加软缺页（Minor Page Fault）开销的前提下把容器峰值 RSS 压回安全水位；而对批处理或内存充裕的离线计算任务，则可适度放宽衰减时间甚至关闭激进归还以换取极致 CPU 吞吐。
+- 对比 Microsoft `mimalloc` [[16]](https://github.com/microsoft/mimalloc)：`mimalloc` 采用页级 Sharded Free-List 与专门针对跨线程释放（线程 A 分配、线程 B 释放）设计的无锁原子链表，在典型生产者—消费者队列模型下拥有极佳的缓存局部性与抗 RSS 漂移能力。它的另一大工程优势是极度精简且无外部依赖，既可作为全局 `LD_PRELOAD` 替换堆，也可以通过 `mi_heap_t` 创建相互隔离的局部堆并在任务完成时调用 `mi_heap_destroy` 一次性批量归还整批对象——与 C++17 `std::pmr::monotonic_buffer_resource` 的作用域隔离思想高度契合。
+
+更进一步，在选型 `tcmalloc` 与 `jemalloc` 时，线上可观测性往往和快路径延迟同等重要：`jemalloc` 内建基于采样率的 `prof` 机制，无需重启进程即可通过 `mallctl("prof.dump", ...)` 随时导出线上堆栈差分火焰图，一眼抓出增长最快的调用链；`tcmalloc` 则提供细粒度 `MallocExtension::GetStats` 报表与 HugePage 驻留分解（拆清到底有多少 2 MiB 大页被极少数长寿小对象钉死），两者都是现代大型 C++ 服务排查内存疑难杂症不可或缺的一线利器。
 
 ![四大 C++ 生产分配器内核对比：glibc ptmalloc2、tcmalloc、jemalloc 与 mimalloc](assets/13-allocators-pmr-tcmalloc-jemalloc/fig-04.svg)
 *图 13-04：`glibc ptmalloc2`、`tcmalloc`、`jemalloc` 与 `mimalloc` 在并发快路径、碎片治理与生产边界上的四维对照。*

@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "RTTI、`type_info` 与 ABI 跨平台演进的三起真实上游记录复盘",
+  "subtitle": "全部来自 llvm/llvm-project 公开 Issue/PR",
+  "badge": "公开事故",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游缺陷编号",
+  "columns": [
+    "触发场景与现象",
+    "底层源码根因",
+    "工程启示"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #48273",
+      "subtitle": "2021 · type_info::operator==",
+      "badge": "UBSan 无限递归",
+      "tone": "rose",
+      "cells": [
+        "开启 UBSan 对特定 std::type_info 判等时触发栈溢出无限递归",
+        "C++20 运算符重写规则与旧实现中 operator== 自调用叠加触发循环",
+        "升级工具链并在 C++20 迁移时全量运行 UBSan 回归"
+      ]
+    },
+    {
+      "name": "LLVM #237168",
+      "subtitle": "2026-10 · constexpr type_info",
+      "badge": "前端崩溃",
+      "tone": "amber",
+      "cells": [
+        "在常量求值期尝试销毁 std::type_info 对象时 Clang 直接崩溃",
+        "常量求值器未妥善拦截不可用户销毁的内置 RTTI 静态对象",
+        "type_info 对象为静态存储只读单例，严禁手动析构或拷贝"
+      ]
+    },
+    {
+      "name": "LLVM #251731",
+      "subtitle": "2026-12 · Apple ARM64 RTTI",
+      "badge": "非唯一 RTTI",
+      "tone": "blue",
+      "cells": [
+        "ARM64 相对 32 位虚表叠加非唯一 RTTI（Non-Unique RTTI）支持",
+        "ARM64 生态为加速动态库启动放弃全局地址唯一性，改为高位标志+串比对",
+        "切勿假设 _ZTI 地址全局唯一，始终走 == 运算符"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#48273、#237168、#251731"
+}

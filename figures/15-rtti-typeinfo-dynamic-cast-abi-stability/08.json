@@ -1,0 +1,91 @@
+{
+  "type": "decision_tree",
+  "title": "RTTI 开关与 C++ 跨库 ABI 治理决策树",
+  "subtitle": "在包体、热路径转型延迟与跨共享库二进制兼容性之间做明确切割",
+  "badge": "RTTI/ABI 决策",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "热循环里是否出现高频 dynamic_cast 或深层多继承菱形转型？"
+    },
+    {
+      "id": "o_isa",
+      "kind": "recommend",
+      "label": "用 LLVM 风格 Kind 枚举 isa<T> 或 std::variant 替代",
+      "detail": "单次转型从 38 ns 压至 0.6 ns（提速 63 倍）并顺带消除 RTTI 依赖",
+      "tone": "green"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "跨动态库（.so）发布 C++ 插件或 SDK，遇到 dynamic_cast/catch 莫名失败？"
+    },
+    {
+      "id": "o_vis",
+      "kind": "recommend",
+      "label": "多态基类与异常类加 visibility(\"default\") + 锚定 Key Function",
+      "detail": "确保全进程仅存唯一 _ZTI，跨边界优先暴露稳定 extern \"C\" ABI",
+      "tone": "rose"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "项目追求极限包体/零 RTTI 暴露且全仓可控（游戏/编译器/嵌入式）？"
+    },
+    {
+      "id": "o_nortti",
+      "kind": "recommend",
+      "label": "全局开启 -fno-rtti（常与 -fno-exceptions 成对使用）",
+      "detail": "省去 10,000 类 ~1.07 MiB _ZTI/_ZTS 元数据并减少逆向符号暴露",
+      "tone": "amber"
+    },
+    {
+      "id": "o_keep",
+      "kind": "recommend",
+      "label": "保留默认 RTTI，统一全仓编译器/标准库 ABI 标志避免混链",
+      "detail": "严禁混链 _GLIBCXX_USE_CXX11_ABI=0 与 1 的预编译产物",
+      "tone": "blue"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_isa",
+      "label": "是（性能热点）",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_vis",
+      "label": "是（跨 .so 边界）",
+      "tone": "rose"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "否",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "o_nortti",
+      "label": "是（包体/零 RTTI 要求）",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "o_keep",
+      "label": "否（通用服务）",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：calc/15.py；Itanium C++ ABI；GCC Dual ABI 文档"
+}

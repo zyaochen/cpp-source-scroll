@@ -1,0 +1,60 @@
+{
+  "type": "log_tape",
+  "title": "伪共享（False Sharing）6.2 倍性能悬崖：两个无关原子变量挤在同一 64 B 缓存行",
+  "subtitle": "两核各跑 1 亿次 fetch_add(relaxed)：同缓存行 MESI 乒乓 2,800 ms vs alignas(64) 仅 450 ms（calc/16.py）",
+  "badge": "伪共享悬崖",
+  "panels": [
+    {
+      "label": "(a) 2 线程 × 1 亿次 atomic<uint64_t>::fetch_add(relaxed) 耗时对比",
+      "replicas": [
+        {
+          "label": "相邻偏移 0/8 B",
+          "role": "同处 64 B 缓存行",
+          "icon": "warning",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 28,
+              "cmd": "28.0 ns",
+              "state": "conflict",
+              "note": "MESI RFO乒乓"
+            },
+            {
+              "idx": 2,
+              "term": 2800,
+              "cmd": "2,800 ms",
+              "state": "conflict",
+              "note": "慢 6.2 倍"
+            }
+          ]
+        },
+        {
+          "label": "alignas(64) 隔离",
+          "role": "独占 L1 缓存行",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 5,
+              "cmd": "4.5 ns",
+              "state": "ok",
+              "note": "L1 Exclusive"
+            },
+            {
+              "idx": 2,
+              "term": 450,
+              "cmd": "450 ms",
+              "state": "ok",
+              "note": "快 6.2 倍"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/16.py；std::hardware_destructive_interference_size (C++17)；MESI 缓存一致性协议"
+}

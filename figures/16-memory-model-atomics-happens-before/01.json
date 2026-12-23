@@ -1,0 +1,67 @@
+{
+  "type": "log_tape",
+  "title": "x86-64 (TSO) vs ARM64 (弱内存序) 1 亿次无竞争原子操作耗时对比",
+  "subtitle": "x86-64 上 store(seq_cst) 因 xchg/mfence 竟比 store(release) 慢 10.8 倍（calc/16.py）",
+  "badge": "原子开销",
+  "panels": [
+    {
+      "label": "(a) 1 亿次无竞争原子操作在不同内存序与指令集下的耗时",
+      "replicas": [
+        {
+          "label": "x86-64 TSO",
+          "role": "release 仅普通 mov",
+          "icon": "bolt",
+          "tone": "blue",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 60,
+              "cmd": "rel 0.6ns",
+              "state": "ok",
+              "note": "plain mov"
+            },
+            {
+              "idx": 2,
+              "term": 650,
+              "cmd": "sc 6.5ns",
+              "state": "conflict",
+              "note": "xchg 慢10.8x"
+            }
+          ]
+        },
+        {
+          "label": "ARM64 LSE",
+          "role": "显式 ldar/stlr 序",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 3,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 50,
+              "cmd": "rlx 0.5ns",
+              "state": "ok",
+              "note": "plain ldr"
+            },
+            {
+              "idx": 2,
+              "term": 120,
+              "cmd": "acq 1.2ns",
+              "state": "ok",
+              "note": "ldar 指令"
+            },
+            {
+              "idx": 3,
+              "term": 480,
+              "cmd": "sc 4.8ns",
+              "state": "pending",
+              "note": "stlr+全序"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：calc/16.py；ISO C++11 Memory Model；Intel x86-64 SDM & ARMv8.1 LSE Architecture Manual"
+}

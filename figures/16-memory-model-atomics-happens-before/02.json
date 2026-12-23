@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "为什么「x86 跑十年没炸，一迁 ARM64 就偶发读到半初始化对象」：Store Buffer 与乱序重排",
+  "subtitle": "Release-Acquire 配对建立跨线程 Happens-Before，封死 CPU 与编译器双层重排",
+  "badge": "Happens-Before",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "p",
+      "label": "生产者线程 T1",
+      "role": "写 payload + ready",
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "sb",
+      "label": "Store Buffer",
+      "role": "写缓冲重排",
+      "tone": "amber",
+      "icon": "warning"
+    },
+    {
+      "id": "c",
+      "label": "消费者线程 T2",
+      "role": "读 ready + payload",
+      "tone": "green",
+      "icon": "bolt"
+    },
+    {
+      "id": "rel",
+      "label": "Rel-Acq 屏障",
+      "role": "stlr ↔ ldar",
+      "tone": "blue",
+      "icon": "crown"
+    }
+  ],
+  "events": [
+    {
+      "node": "sb",
+      "t": 2.0,
+      "kind": "dot",
+      "label": "若用 relaxed：ARM64 允许 ready=1 先于 payload 刷出！",
+      "tone": "rose"
+    },
+    {
+      "node": "rel",
+      "t": 4.8,
+      "kind": "dot",
+      "label": "store(release) synchronizes-with load(acquire)",
+      "tone": "green"
+    }
+  ],
+  "messages": [
+    {
+      "from": "p",
+      "to": "sb",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "payload = 42; ready.store(1, rel)",
+      "mono": true,
+      "tone": "blue"
+    },
+    {
+      "from": "sb",
+      "to": "rel",
+      "t1": 2.4,
+      "t2": 3.4,
+      "label": "stlr 保证前置写全部对其他核可见",
+      "mono": false,
+      "tone": "blue"
+    },
+    {
+      "from": "rel",
+      "to": "c",
+      "t1": 3.8,
+      "t2": 5.2,
+      "label": "ldar 读到 1 后必见 payload == 42",
+      "mono": false,
+      "tone": "green"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "sb",
+      "t": 2.2,
+      "text": "x86-64 TSO 硬件天然禁止 Store-Store 与 Load-Load 重排（只允许 Store-Load），掩盖了海量错用 relaxed 的 bug；迁到 ARM64 立刻现形！",
+      "side": "bottom",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：ISO C++ [intro.races] Happens-Before；ARMv8 Memory Model；Herb Sutter atomic<> Weapons"
+}

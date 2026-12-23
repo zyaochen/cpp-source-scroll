@@ -44,7 +44,7 @@
 - LLVM `lld` [[4]](https://lld.llvm.org/)：约 3.2 秒（提速 15.0 倍），峰值 RSS 仅 2.4 GiB，且与 Clang ThinLTO、`-gsplit-dwarf`、Propeller/BOLT 原生无缝集成，是当今生产 CI 与发布构建的绝对主力。
 - `mold` [[14]](https://github.com/rui314/mold)：由 `lld` 原作者之一主导重写，通过无锁并发哈希表与极致数据并行压至约 1.1 秒（提速 43.6 倍），峰值 RSS 2.8 GiB，非常适合本地开发高频编辑—链接—测试循环（注意开启 ThinLTO 时通常仍优先使用 `lld` 以获得最稳定的 LLVM 插件与缓存集成）。在设计取舍上，`mold` 甚至会把结果文件的 `unlink` 与清理交给后台异步子进程处理、直接以并发 `mmap` 写盘，让开发者在终端敲下 `ninja` 后的感知延迟彻底消失；而 `lld` 则胜在与 LLVM 中端库同源、与 ThinLTO 磁盘缓存、`-fwhole-program-vtables` 全程序去虚化以及 Propeller/BOLT 协同最紧密，因此在工业界形成了「本地开发用 `mold`、CI 发布与 LTO 用 `lld`」的黄金双轨搭档。
 
-值得强调的是，链接速度慢有时并非链接器本身的锅，而是输入 `.o` 里裹挟了海量未拆分的 DWARF 调试信息（见 [CPP-09](./09-clang-frontend-ast-sema-codegen.md)）或未剥离的重复模板节。只要把 `-fuse-ld=lld` 与 `-gsplit-dwarf`（将 900 MiB 级调试字节拆进独立 `.dwo` 文件不经链接器搬运）组合使用，即便是数百万行代码的大型单体仓库，全量链接也能稳稳压进 5 秒以内。
+值得强调的是，链接速度慢有时并非链接器本身的锅，而是输入 `.o` 里裹挟了海量未拆分的 DWARF 调试信息（见 [CPP-09](./09-clang-frontend-ast-sema-codegen.md)）或未剥离的重复模板节。只要把 `-fuse-ld=lld` 与 `-gsplit-dwarf`（将 900 MiB 级调试字节拆进独立 `.dwo` 文件不经链接器搬运）组合使用，即便是数百万行代码的大型单体仓库，全量链接也能稳稳压进 5 秒以内。对于长期维护的超大型微服务集群，建议在构建监控系统里把「链接壁钟耗时」与「单 `.o` 调试段体积」纳入日常度量指标，一旦引入某个新重型模板头导致链接时间突增，当天即可定位回退，而不会让整个研发团队的迭代节奏在数月内不知不觉被拖垮。
 
 ![四大 Linux ELF 链接器在 200 MiB C++ 二进制上的耗时与内存对比](assets/12-elf-linking-lto-thinlto-pgo-bolt/fig-01.svg)
 *图 12-01：`ld.bfd`、`gold`、`lld` 与 `mold` 在 200 MiB C++ 服务上的链接耗时与峰值 RSS 对比（来源：`calc/12.py`）。*

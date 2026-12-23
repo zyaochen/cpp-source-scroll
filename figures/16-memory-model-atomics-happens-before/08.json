@@ -1,0 +1,91 @@
+{
+  "type": "decision_tree",
+  "title": "C++ 原子内存序选型与并发异常排查树",
+  "subtitle": "拒绝盲目手写 relaxed，按数据依赖与验证工具分层治理",
+  "badge": "内存序决策",
+  "width": 1160,
+  "nodes": [
+    {
+      "id": "q1",
+      "kind": "question",
+      "label": "多个线程是否仅累加单个独立统计指标，不借此传递任何其他内存状态？"
+    },
+    {
+      "id": "o_rlx",
+      "kind": "recommend",
+      "label": "使用 memory_order_relaxed + alignas(64) 防伪共享",
+      "detail": "零同步屏障且 6.2 倍免于 MESI 缓存行乒乓",
+      "tone": "green"
+    },
+    {
+      "id": "q2",
+      "kind": "question",
+      "label": "是否为「生产者写数据 → 发布标志 / 消费者读标志 → 读数据」模式？"
+    },
+    {
+      "id": "o_acqrel",
+      "kind": "recommend",
+      "label": "严格配对 store(release) 与 load(acquire)（RMW 用 acq_rel）",
+      "detail": "x86-64 上比 seq_cst 快 10.8 倍，且在 ARM64 100% 严谨建立 Happens-Before",
+      "tone": "blue"
+    },
+    {
+      "id": "q3",
+      "kind": "question",
+      "label": "跨 x86→ARM64 迁移偶发数据错乱，或涉及多变量全局一致顺序（如 Dekker）？"
+    },
+    {
+      "id": "o_tsan",
+      "kind": "recommend",
+      "label": "保留默认 seq_cst + CI 跑 TSan + ARM64 实机压测",
+      "detail": "永不用 volatile 替代 std::atomic；复杂无锁结构优先用现成成熟库",
+      "tone": "rose"
+    },
+    {
+      "id": "o_mutex",
+      "kind": "recommend",
+      "label": "普通临界区优先用 std::mutex / 细粒度分片锁，不盲目手写无锁",
+      "detail": "先用 perf 证明锁确实是瓶颈，再考虑无锁 + Hazard/RCU",
+      "tone": "amber"
+    }
+  ],
+  "edges": [
+    {
+      "from": "q1",
+      "to": "o_rlx",
+      "label": "是（纯独立计数器）",
+      "tone": "green"
+    },
+    {
+      "from": "q1",
+      "to": "q2",
+      "label": "否（涉及数据发布）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "o_acqrel",
+      "label": "是（单向同步发布）",
+      "tone": "blue"
+    },
+    {
+      "from": "q2",
+      "to": "q3",
+      "label": "否",
+      "tone": "amber"
+    },
+    {
+      "from": "q3",
+      "to": "o_tsan",
+      "label": "是（多变量全序/弱序迁移）",
+      "tone": "rose"
+    },
+    {
+      "from": "q3",
+      "to": "o_mutex",
+      "label": "否（一般并发状态）",
+      "tone": "amber"
+    }
+  ],
+  "note": "来源：calc/16.py；ISO C++ [atomics.order]；ThreadSanitizer"
+}

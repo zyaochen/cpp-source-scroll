@@ -1,0 +1,42 @@
+{
+  "type": "evolution_chain",
+  "title": "C++ 并发内存模型二十年演进：从蛮荒 volatile 到 C++11 形式化与 C++26 Hazard/RCU",
+  "subtitle": "把多核硬件差异收束进一套可证明、跨架构的数学同步公理",
+  "badge": "演进路线",
+  "width": 1300,
+  "steps": [
+    {
+      "era": "1998–2010",
+      "title": "无标准内存模型的蛮荒期",
+      "problem": "C++98 假装世界只有单线程，开发者滥用 volatile 与平台内联汇编",
+      "breakthrough": "Hans Boehm 论文揭示纯库线程不可能，推动标准委员会启动内存模型革命",
+      "new_pain": "旧代码在多核乱序与激进编译器优化下频繁爆出不可复现幽灵 bug",
+      "tone": "slate"
+    },
+    {
+      "era": "2011",
+      "title": "C++11 Happens-Before 奠基",
+      "problem": "需要兼顾 x86 TSO、ARM/POWER 弱序与编译器重排的统一契约",
+      "breakthrough": "确立 std::atomic 与 6 档 memory_order，被 Rust/Swift 等现代语言直接沿用",
+      "new_pain": "memory_order_consume 过于晦涩难实现；无锁内存回收仍靠手搓",
+      "tone": "blue"
+    },
+    {
+      "era": "2017–2020",
+      "title": "std::atomic_ref 与 atomic::wait",
+      "problem": "对外部普通内存做原子操作不合法；自旋轮询白烧 CPU",
+      "breakthrough": "C++20 新增 atomic_ref、原子浮点与内置 futex wait/notify",
+      "new_pain": "手写无锁结构依然绕不过 ABA 与安全延迟回收难题",
+      "tone": "amber"
+    },
+    {
+      "era": "2024–2026",
+      "title": "C++26 Hazard Pointers 与 RCU",
+      "problem": "安全无锁回收（SMR）缺乏标准库原语，工业界各造轮子",
+      "breakthrough": "C++26 正式纳入 <hazard_pointer> 与 <rcu>，libc++ 引入非对称栅栏",
+      "new_pain": "CPU/GPU 异构细粒度原子语义（如 #255074）成为新前沿战场",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：Hans Boehm (2005)；ISO C++11/20/26 (P2530R3 Hazard Pointers, P2545R4 RCU)"
+}

@@ -1,0 +1,61 @@
+{
+  "type": "matrix_diff",
+  "title": "C++ 六大 memory_order 语义强度与 x86-64 / ARM64 指令映射全表",
+  "subtitle": "工程实战中 99% 只需掌握 relaxed、acquire/release、acq_rel 与 seq_cst 四档",
+  "badge": "内存序映射",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "memory_order",
+  "columns": [
+    "同步保证与典型用途",
+    "x86-64 (TSO) 汇编",
+    "ARM64 (ARMv8.1 LSE) 汇编"
+  ],
+  "rows": [
+    {
+      "name": "relaxed",
+      "subtitle": "仅保证单变量原子性",
+      "badge": "计数器/统计",
+      "tone": "slate",
+      "cells": [
+        "无任何跨变量同步约束（如指标累加、引用计数递增）",
+        "普通 mov / lock xadd",
+        "普通 ldr / str / ldadd"
+      ]
+    },
+    {
+      "name": "acquire / release",
+      "subtitle": "配对建立同步边",
+      "badge": "工程主力",
+      "tone": "green",
+      "cells": [
+        "单向屏障：发布数据用 release，消费数据用 acquire（自旋锁/SPSC 队列）",
+        "普通 mov（仅禁编译器重排，0 硬件栅栏）",
+        "ldar（acquire 读）/ stlr（release 写）"
+      ]
+    },
+    {
+      "name": "acq_rel",
+      "subtitle": "双向 RMW 原子操作",
+      "badge": "引用计数释放",
+      "tone": "blue",
+      "cells": [
+        "用于 fetch_sub / CAS：同时具备 acquire 与 release 双向同步",
+        "lock cmpxchg / lock xadd",
+        "ldaddal / casal（单条带序 LSE 原子指令）"
+      ]
+    },
+    {
+      "name": "seq_cst",
+      "subtitle": "全局单一总序（默认）",
+      "badge": "最安全/偏重",
+      "tone": "amber",
+      "cells": [
+        "所有 seq_cst 操作存在全局一致全序（如 Dekker 互锁判定）",
+        "load 用 mov；store 用 xchg 或 mov+mfence（慢 10.8x）",
+        "ldar / stlr（硬件天然支持 seq_cst 全序配对）"
+      ]
+    }
+  ],
+  "note": "来源：ISO C++ [atomics.order]；Compiler Explorer Clang 23.1.8 -O2 -march=armv8.2-a 验证"
+}

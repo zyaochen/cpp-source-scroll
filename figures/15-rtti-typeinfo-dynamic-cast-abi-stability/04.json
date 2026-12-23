@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "跨动态库（.so）的 RTTI 隐蔽陷阱：RTLD_LOCAL 与 -fvisibility=hidden 致 dynamic_cast 返回 nullptr",
+  "subtitle": "两份独立 _ZTI 地址导致指针相等快路径失效（非唯一 RTTI 对比）",
+  "badge": "跨 .so 陷阱",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "app",
+      "label": "主程序 ELF",
+      "role": "持有 _ZTI_Foo #1",
+      "tone": "blue",
+      "icon": "server"
+    },
+    {
+      "id": "so",
+      "label": "插件 plugin.so",
+      "role": "hidden / RTLD_LOCAL",
+      "tone": "rose",
+      "icon": "warning"
+    },
+    {
+      "id": "cmp",
+      "label": "type_info::==",
+      "role": "地址 vs strcmp",
+      "tone": "amber",
+      "icon": "bolt"
+    },
+    {
+      "id": "res",
+      "label": "cast / catch",
+      "role": "意外失败",
+      "tone": "rose",
+      "icon": "warning"
+    }
+  ],
+  "events": [
+    {
+      "node": "so",
+      "t": 2.0,
+      "kind": "dot",
+      "label": "缺少 Key Function 或隐藏可见性生成第 2 份 _ZTI",
+      "tone": "rose"
+    },
+    {
+      "node": "res",
+      "t": 4.8,
+      "kind": "dot",
+      "label": "同类型 dynamic_cast 返回 nullptr 或 catch 漏接！",
+      "tone": "rose"
+    }
+  ],
+  "messages": [
+    {
+      "from": "so",
+      "to": "app",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "返回插件内 new 的 Foo* 对象",
+      "mono": false,
+      "tone": "rose"
+    },
+    {
+      "from": "app",
+      "to": "cmp",
+      "t1": 2.4,
+      "t2": 3.4,
+      "label": "比对 &_ZTI_Foo#1 与 &_ZTI_Foo#2",
+      "mono": true,
+      "tone": "amber"
+    },
+    {
+      "from": "cmp",
+      "to": "res",
+      "t1": 3.8,
+      "t2": 4.6,
+      "label": "仅比指针地址 → 判为不等！",
+      "mono": false,
+      "tone": "rose"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "cmp",
+      "t": 3.2,
+      "text": "根治法：跨 .so 多态基类与异常类必须标 visibility(\"default\") 并给出锚定在共享库内的 Key Function，确保全进程 _ZTI 唯一！",
+      "side": "bottom",
+      "tone": "blue"
+    }
+  ],
+  "note": "来源：Itanium ABI Unique vs Non-Unique RTTI (ARM64 Apple ABI #251731)；GCC Visibility Wiki"
+}

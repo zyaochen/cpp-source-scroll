@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "原子操作、ARM64 与 GPU/libc++ 内存模型的三起真实上游缺陷与演进复盘",
+  "subtitle": "全部来自 llvm/llvm-project 公开 Issue/PR",
+  "badge": "公开事故",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "上游记录编号",
+  "columns": [
+    "触发场景与现象",
+    "底层根因机制",
+    "工程教训"
+  ],
+  "rows": [
+    {
+      "name": "LLVM #73361",
+      "subtitle": "2023 · Clang 链接 libatomic",
+      "badge": "未定义符号",
+      "tone": "amber",
+      "cells": [
+        "使用 16 B std::atomic<Struct> 时在部分目标报 undefined reference to __atomic_load_16",
+        "Clang 默认不自动附加 -latomic，而未开 -mcx16 时 16 B 原子回落到运行时库调用",
+        "热路径 16 B 原子加 static_assert(is_always_lock_free) 并显式配置 -mcx16"
+      ]
+    },
+    {
+      "name": "LLVM #231475",
+      "subtitle": "2026-10 · libc++ 非对称栅栏",
+      "badge": "读热写冷加速",
+      "tone": "blue",
+      "cells": [
+        "libc++ 引入内部非对称线程栅栏（asymmetric thread fence / membarrier）原语",
+        "借助 Linux sys_membarrier 把极高频读侧的昂贵硬件屏障转移给极低频写侧",
+        "启示读多写少场景（如配置热更/RCU）可用非对称栅栏消灭读侧屏障税"
+      ]
+    },
+    {
+      "name": "LLVM #255074",
+      "subtitle": "2026-12 · AMDGPU FP64 原子",
+      "badge": "静默丢弃原子",
+      "tone": "rose",
+      "cells": [
+        "预编译 AMDGPU libclc/libspirv 原子内置函数在 gfx90a 细粒度内存上静默失效",
+        "预编译库硬编码了 !amdgpu.no.fine.grained.memory 元数据导致硬件忽略 FP64 原子",
+        "异构 CPU/GPU 共享内存编程必须针对目标细粒度内存模型跑端到端并发校验"
+      ]
+    }
+  ],
+  "note": "来源：llvm/llvm-project#73361、#231475、#255074（以及 C++26 P2869R4 #194544）"
+}

@@ -1,0 +1,50 @@
+{
+  "type": "matrix_diff",
+  "title": "无 RTTI 高性能运行时类型识别三剑客：LLVM isa<T>、std::variant 与虚方法派发",
+  "subtitle": "在开启 -fno-rtti 时保持 0.6 ns 级安全向下转型与穷尽静态检查",
+  "badge": "无 RTTI 替代",
+  "width": 1160,
+  "name_col_width": 195,
+  "name_col_title": "替代设计模式",
+  "columns": [
+    "实现机制",
+    "性能与包体优势",
+    "最佳适用边界"
+  ],
+  "rows": [
+    {
+      "name": "LLVM 风格 isa<T> / dyn_cast",
+      "subtitle": "枚举 Kind + classof()",
+      "badge": "0.6 ns 极速",
+      "tone": "green",
+      "cells": [
+        "基类存 uint16_t Kind 枚举，派生类静态实现 classof(const Base*)",
+        "快 63 倍、支持区间判断继承子树、完全兼容 -fno-rtti",
+        "编译器 AST、IR 节点、UI 控件树等封闭大规模层次"
+      ]
+    },
+    {
+      "name": "std::variant + std::visit",
+      "subtitle": "栈上标签联合体",
+      "badge": "零堆分配",
+      "tone": "blue",
+      "cells": [
+        "直接把固定集合的所有派生值并排放在连续栈槽 + 1 B 索引",
+        "零虚表指针、零堆分配、std::visit 编译期强制穷尽所有分支",
+        "协议消息体、状态机、解析 Token 等封闭小集合"
+      ]
+    },
+    {
+      "name": "开放虚方法 / Visitor",
+      "subtitle": "vtable 直接分派",
+      "badge": "开放扩展",
+      "tone": "amber",
+      "cells": [
+        "把行为抽象为基类虚方法，避免调用方反查具体派生类型",
+        "1 次间接跳转 (~1.5 ns)，完全符合开闭原则且免转型",
+        "插件系统与第三方动态扩展的开放多态体系"
+      ]
+    }
+  ],
+  "note": "来源：LLVM Programmer's Manual (How to set up LLVM-style RTTI)；ISO C++17 std::variant"
+}

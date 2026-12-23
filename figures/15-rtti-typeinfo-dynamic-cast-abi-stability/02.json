@@ -1,0 +1,51 @@
+{
+  "type": "log_tape",
+  "title": "Itanium ABI RTTI 运行时元数据结构：vtable[-1] → _ZTI → _ZTS 与继承描述表",
+  "subtitle": "10,000 个多态类仅 _ZTI/_ZTS 元数据约占 1.07 MiB 只读段（calc/15.py）",
+  "badge": "RTTI 布局",
+  "panels": [
+    {
+      "label": "(a) 多态对象经 vptr 定位 std::type_info 与三种 __class_type_info 子类",
+      "replicas": [
+        {
+          "label": "Itanium RTTI 链",
+          "role": "vtable[-1] 指向 _ZTI",
+          "icon": "crown",
+          "tone": "blue",
+          "commit_idx": 4,
+          "entries": [
+            {
+              "idx": 1,
+              "term": -1,
+              "cmd": "vtable[-1]",
+              "state": "ok",
+              "note": "offset -8 B"
+            },
+            {
+              "idx": 2,
+              "term": 0,
+              "cmd": "_ZTI 类描述",
+              "state": "ok",
+              "note": "__class_ti"
+            },
+            {
+              "idx": 3,
+              "term": 1,
+              "cmd": "_ZTS 修饰名",
+              "state": "ok",
+              "note": "Mangled 串"
+            },
+            {
+              "idx": 4,
+              "term": 2,
+              "cmd": "vmi_flags",
+              "state": "ok",
+              "note": "多/虚继承图"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：Itanium C++ ABI §2.9.5 RTTI Layout；libcxxabi/src/private_typeinfo.h"
+}

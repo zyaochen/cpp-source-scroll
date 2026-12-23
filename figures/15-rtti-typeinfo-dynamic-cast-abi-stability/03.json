@@ -1,0 +1,93 @@
+{
+  "type": "spacetime",
+  "title": "libcxxabi __dynamic_cast 完整源码执行路径：单继承快路径 vs 菱形 DAG 双向搜索",
+  "subtitle": "private_typeinfo.cpp:177,256,913 与 libstdc++ dyncast.cc:45 核心算法",
+  "badge": "dyncast 源码",
+  "width": 1120,
+  "lane_height": 96,
+  "nodes": [
+    {
+      "id": "call",
+      "label": "dynamic_cast<D*>",
+      "role": "传入 static_ptr",
+      "tone": "slate",
+      "icon": "server"
+    },
+    {
+      "id": "vtab",
+      "label": "vtable[-2/-1]",
+      "role": "offset_to_top",
+      "tone": "blue",
+      "icon": "bolt"
+    },
+    {
+      "id": "fast",
+      "label": "快路径校验",
+      "role": "dynamic == dst?",
+      "tone": "green",
+      "icon": "crown"
+    },
+    {
+      "id": "dfs",
+      "label": "DAG 双向搜索",
+      "role": "search_above_dst",
+      "tone": "amber",
+      "icon": "warning"
+    }
+  ],
+  "events": [
+    {
+      "node": "vtab",
+      "t": 1.8,
+      "kind": "dot",
+      "label": "用 offset_to_top 一步算得最派生对象地址 dynamic_ptr",
+      "tone": "blue"
+    },
+    {
+      "node": "dfs",
+      "t": 4.8,
+      "kind": "dot",
+      "label": "遍历 __vmi_class_type_info 检查公有可达性与非歧义",
+      "tone": "amber"
+    }
+  ],
+  "messages": [
+    {
+      "from": "call",
+      "to": "vtab",
+      "t1": 0.6,
+      "t2": 1.6,
+      "label": "读 vptr[-2] 与 vptr[-1] dynamic_type",
+      "mono": true,
+      "tone": "slate"
+    },
+    {
+      "from": "vtab",
+      "to": "fast",
+      "t1": 2.0,
+      "t2": 3.0,
+      "label": "若 dynamic_type == dst_type 直接返回",
+      "mono": false,
+      "tone": "green"
+    },
+    {
+      "from": "fast",
+      "to": "dfs",
+      "t1": 3.4,
+      "t2": 4.4,
+      "label": "否则调 search_above_dst 递归查继承图",
+      "mono": true,
+      "tone": "amber"
+    }
+  ],
+  "callouts": [
+    {
+      "node": "fast",
+      "t": 2.6,
+      "text": "当目标类型恰好是对象的最派生动态类型（或单继承且 src2dst_offset >= 0 静态已知）时，__dynamic_cast 走 O(1) 快路径免于全图 DFS。",
+      "side": "bottom",
+      "tone": "green"
+    }
+  ],
+  "note": "来源：libcxxabi/src/private_typeinfo.cpp:177-276,913；libstdc++-v3/libsupc++/dyncast.cc:45"
+}

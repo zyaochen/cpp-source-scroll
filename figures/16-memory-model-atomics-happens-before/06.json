@@ -1,0 +1,83 @@
+{
+  "type": "log_tape",
+  "title": "非对齐/超宽原子（如 16 B 结构体）静默退化为全局互斥锁池的隐藏坑",
+  "subtitle": "is_always_lock_free 静态断言 + 128 位原子依赖 -mcx16 / libatomic 链接",
+  "badge": "Lock-Free 验证",
+  "panels": [
+    {
+      "label": "(a) 不同宽度 std::atomic<T> 的硬件指令与锁退化路径",
+      "replicas": [
+        {
+          "label": "1–8 B 标量",
+          "role": "100% 硬件无锁",
+          "icon": "crown",
+          "tone": "green",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 8,
+              "cmd": "lock_free",
+              "state": "ok",
+              "note": "mov/cmpxchg"
+            },
+            {
+              "idx": 2,
+              "term": 0,
+              "cmd": "零锁开销",
+              "state": "ok",
+              "note": "无需 libatomic"
+            }
+          ]
+        },
+        {
+          "label": "16 B 结构体",
+          "role": "视架构与编译开关",
+          "icon": "bolt",
+          "tone": "amber",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 16,
+              "cmd": "cmpxchg16b",
+              "state": "pending",
+              "note": "须开 -mcx16"
+            },
+            {
+              "idx": 2,
+              "term": 16,
+              "cmd": "ARM64 casp",
+              "state": "ok",
+              "note": "LSE2 硬件原语"
+            }
+          ]
+        },
+        {
+          "label": ">16 B 结构体",
+          "role": "静默退化全局锁池！",
+          "icon": "warning",
+          "tone": "rose",
+          "commit_idx": 2,
+          "entries": [
+            {
+              "idx": 1,
+              "term": 24,
+              "cmd": "libatomic",
+              "state": "conflict",
+              "note": "链接缺失 #73361"
+            },
+            {
+              "idx": 2,
+              "term": 24,
+              "cmd": "全局锁争抢",
+              "state": "conflict",
+              "note": "假无锁陷阱"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "note": "来源：LLVM #73361 (libatomic linking)；std::atomic<T>::is_always_lock_free"
+}
