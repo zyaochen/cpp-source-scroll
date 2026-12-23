@@ -103,9 +103,9 @@ LLVM 的 `LICM` Pass 很想把不随 `i` 变化的 `x + 1` 提到循环外面的
 
 Clang 在 `clang/lib/CodeGen/CodeGenTBAA.cpp:159` [[2]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/lib/CodeGen/CodeGenTBAA.cpp) 的 `getTypeInfoHelper` 中，把 C++ 类型系统编码成一棵挂在每条 `load`/`store` 指令上的 `!tbaa` 元数据树：
 
-- 根节点是 `Simple C++ TBAA` 下的 `omnipotent char`（全能字节类型，因此 `char*` / `std::byte*` 位于所有类型的公共祖先位置，允许别名任何对象）。
-- 其下分叉出彼此不相交的标量类型子树：`int`、`long`、`float`、`double`、`any pointer` 等；结构体字段则进一步编码为带字节偏移的结构体访问标签（`!tbaa.struct` / struct-path TBAA）。
-- 中端优化时，`llvm/lib/Analysis/TypeBasedAliasAnalysis.cpp:361` [[3]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Analysis/TypeBasedAliasAnalysis.cpp) 的 `TypeBasedAAResult::alias` 从两条访存指令的访问标签出发向上回溯：若两个类型节点不在同一祖孙路径上，立即返回 `AliasResult::NoAlias`。
+- 根节点是 `Simple C++ TBAA` 下的 `omnipotent char`（全能字节类型，因此 `char*` / `std::byte*` 位于所有类型的公共祖先位置，允许别名任何对象）。需要特别留意的是，虽然 `char*` 和 `unsigned char*` 获准检查任意对象的底层字节表示，但反向操作（把 `char[]` 缓冲强转为 `int*` 读写，除非该缓冲区确实合法承载了隐式或显式创建的 `int` 对象）依然可能踩中对齐与生存期违规。
+- 其下分叉出彼此不相交的标量类型子树：`int`、`long`、`float`、`double`、`any pointer` 等；结构体字段则进一步编码为带字节偏移的结构体访问标签（`!tbaa.struct` / struct-path TBAA），这样即使两个函数分别读写同一个结构体类型的 `offset 0`（`int id`）和 `offset 8`（`int flags`），只要它们通过完整结构体路径访问，TBAA 也能在同为 `int` 的前提下精确区分不同偏移互不重叠。
+- 中端优化时，`llvm/lib/Analysis/TypeBasedAliasAnalysis.cpp:361` [[3]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Analysis/TypeBasedAliasAnalysis.cpp) 的 `TypeBasedAAResult::alias` 从两条访存指令的访问标签出发向上回溯：若两个类型节点不在同一祖孙路径上，立即返回 `AliasResult::NoAlias`。这一判断几乎不消耗编译期算力（只是几次元数据指针比较），却为后续的 `GVN`、`LICM`、`DSE` 与 `LoopVectorize` 解锁了绝大部分内存去依赖收益。
 
 【示意】按 `calc/11.py` 量化 1 亿次迭代的热循环（写 `float* out` 同时读 `int* cfg`）：
 
