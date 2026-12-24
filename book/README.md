@@ -19,17 +19,6 @@
 
 全书规模：22 篇正文 + 1 篇总览索引、199 张手绘 SVG（每篇 9 张 + 本篇总览 1 张）、66 起公开缺陷与上游记录、22 份纯标准库可复算 Python 算例脚本、446 条一手引用。
 
-与兄弟书的分工（按需跳转，不重复展开）：
-
-- [Go 源码长卷](https://zyaochen.github.io/go-source-scroll/)：Go 1.26.1 GMP 调度器、Green Tea GC 与运行时源码长卷。
-- [Rust 源码长卷](https://zyaochen.github.io/rust-source-scroll/)：Rust 1.91.1 所有权、借用检查、async/Pin 与并发内存序源码长卷。
-- [Python 源码长卷](https://zyaochen.github.io/python-source-scroll/)：CPython 3.15.3 对象模型、PEP 659/703 无 GIL 与 mimalloc 源码长卷。
-- [Erlang 源码长卷](https://zyaochen.github.io/erlang-source-scroll/)：BEAM/ERTS 与 OTP 29.2 软实时 Actor 虚拟机源码长卷。
-- [Java 源码长卷](https://zyaochen.github.io/java-source-scroll/)：OpenJDK 27 紧凑对象头、分层 JIT、虚拟线程与分代 ZGC 源码长卷。
-- [LuaJIT 源码长卷](https://zyaochen.github.io/luajit-source-scroll/)：LuaJIT 2.1 NaN 装箱、Trace JIT、FFI 与 OpenResty 网关源码长卷。
-- [JavaScript 源码长卷](https://zyaochen.github.io/js-source-scroll/)：V8 14.6 四级 JIT、1 TiB 沙箱与 Node.js v26.15.1 运行时源码长卷。
-- [SRE-Runtime](https://zyaochen.github.io/sre-runtime/) 与 [SRE-System](https://zyaochen.github.io/sre-system/)：操作系统、CPU 缓存、虚拟内存与多语言线上运行时治理。
-
 ## 阅读路线（三种入口）
 
 1. 想打通现代 C++ 内存布局、值语义、泛型元编程与编译链接全管线：按顺序读 [CPP-01](./01-object-model-vtable-itanium-abi.md) → [CPP-02](./02-value-categories-move-copy-elision-rvo.md) → [CPP-03](./03-raii-smart-pointers-control-blocks.md) → [CPP-04](./04-string-sso-vector-deque-containers.md) → [CPP-05](./05-templates-name-lookup-overload-adl.md) → [CPP-06](./06-concepts-constraints-sfinae-subsumption.md) → [CPP-07](./07-constexpr-consteval-compile-time-eval.md) → [CPP-08](./08-modules-bmi-pch-build-scalability.md) → [CPP-09](./09-clang-frontend-ast-sema-codegen.md) → [CPP-10](./10-llvm-ir-ssa-passes-vectorization.md) → [CPP-11](./11-undefined-behavior-tbbaa-strict-aliasing.md) → [CPP-12](./12-elf-linking-lto-thinlto-pgo-bolt.md)。
