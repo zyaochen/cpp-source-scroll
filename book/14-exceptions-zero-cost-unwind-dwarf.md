@@ -6,7 +6,7 @@
 
 ## 导读
 
-在 C++ 社区里，「要不要开异常（Exceptions vs `-fno-exceptions`）」是持续争论了二十五年的经典分水岭。支持者说「现代 C++ 的 Itanium 表驱动异常在正常路径上是零开销的，而且是构造函数报错的唯一优雅方式」；反对者则拿线上火焰图反驳「只要某个解析接口遇上 1% 的脏请求狂抛异常，整个服务的 CPU 与 P99 延迟就会断崖式崩塌，更别提还要多背 16% 的二进制包体」。
+在 C++ 社区里，「要不要开异常（Exceptions vs `-fno-exceptions`）」是持续争论了二十五年的经典分水岭。支持者说「现代 C++ 的 Itanium 表驱动异常在正常路径上是零开销的，而且是构造函数报错的唯一优雅方式」；反对者则拿线上火焰图反驳「只要某个解析接口遇上 1% 的脏请求狂抛异常，整个服务的 CPU 与 P99 延迟就会急剧崩塌，更别提还要多背 16% 的二进制包体」。
 
 其实双方看到的都是同一个硬币的两面，只有在读透底层源码与算清量化数字后，才能跳出情绪化站队做出理性架构选型。本篇锚定 LLVM 23.1.8（`libcxxabi/src/cxa_exception.cpp:183,279`、`cxa_personality.cpp:641,1025`、`libunwind/src/UnwindLevel1.c:111`）与 GCC 16.2.0（`libstdc++-v3/libsupc++/eh_throw.cc`、`libgcc/unwind.inc:86`、`libgcc/unwind-dw2.c`），从机制、源码到演进拆穿五层核心真相：
 
@@ -81,7 +81,7 @@
 每当展开引擎在 Phase 1 和 Phase 2 需要根据一个返回地址 `pc` 去寻找它属于主程序还是第 47 个 `.so` 动态库里的 `.eh_frame_hdr` 表时，老版 `libgcc`/`libunwind` 都必须调用 glibc 的 `dl_iterate_phdr()` 遍历全进程共享库链表。由于遍历期间别的线程可能正在调用 `dlopen()`/`dlclose()` 动态装卸共享库，glibc 在 `dl_iterate_phdr` 内部死死握着一把全进程唯一的互斥锁 `_dl_load_write_lock`（`calc/14.py`）：
 
 - 单线程无竞争时，一次 `throw` 约 3.5 us。
-- 当 32 个业务工作线程因为上游超时或恶意畸形报文并发抛出异常时，32 个核全部卡死在这把全局锁上排单队经由 `futex` 沉睡唤醒，单次异常尾延迟瞬间从 3.5 us 飙破 >80 us（>22 倍雪崩），整个服务吞吐暴跌且 `perf` 里满屏都是内核 `native_queued_spin_lock_slowpath` / `futex_wait`。
+- 当 32 个业务工作线程因为上游超时或恶意畸形报文并发抛出异常时，32 个核全部卡死在这把全局锁上排单队经由 `futex` 沉睡唤醒，单次异常尾延迟瞬间从 3.5 us 飙破 >80 us（>22 倍雪崩），整个服务吞吐骤降且 `perf` 里满屏都是内核 `native_queued_spin_lock_slowpath` / `futex_wait`。
 
 这一困扰 C++ 服务端社区十余年的瓶颈，直到 glibc 2.35（2022 年）引入基于 RCU 思想的无锁动态对象查找接口 `_dl_find_object` [[9]](https://sourceware.org/glibc/wiki/Release/2.35) 以及新版 `libgcc`（`libgcc/unwind-dw2.c` [[8]](https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libgcc/unwind-dw2.c)）/ LLVM `libunwind` 对接该接口后才得以大幅缓解。但即便用上了新 glibc，DWARF 字节码解释、跨多层帧恢复寄存器以及 `__cxa_allocate_exception` 堆分配依然决定了 `throw` 绝不适合任何可能被外部流量频繁触发的热错误路径。此外，如果服务运行在较老的企业级 Linux 发行版（如 glibc 2.28/2.31）上而又短期无法升级基础镜像，静态链接关键高频库（减少动态加载 `.so` 数量）或将所有高频校验与 RPC 超时路径彻底迁出 `throw` 改走 `std::expected`，是生产消除并发异常锁雪崩最立竿见影的治本手段。
 
@@ -100,7 +100,7 @@
 
 1. 可预期、高频发生（错误率 > 0.01%）的业务与 I/O 失败（参数解析错、缓存未命中、网络超时、权限不足、磁盘满）：坚决用值语义返回 `std::expected<T, E>` 或 `std::optional<T>`。它把错误直接显式写进函数签名，配合 `.and_then()` / `.transform()` / `.or_else()` 单子链优雅组合，1% 错误率下比异常快 35.6 倍且完全免疫多核锁争抢。
 2. 真正罕见（错误率 < 0.01%）的深层不变量破坏、配置初始化失败或构造函数分配失败：在允许异常的通用服务端中使用 Itanium C++ 异常，享受正常路径 0.8 ns 零分支与自动 RAII 栈清理。
-3. 内核态、硬实时交易引擎、移动端极小包体或嵌入式固件：统一全局 `-fno-exceptions`（如 Google C++ 规范长期实践 [[18]](https://google.github.io/styleguide/cppguide.html#Exceptions)，顺带配合 `-fno-rtti`），直接卸掉 ~16% 的 `.eh_frame`/LSDA 体积并彻底消除不可预测展开延迟，配合 `StatusOr`/`std::expected` 与静态初始化两段式工厂函数取代抛异常的构造函数。
+3. 内核态、硬实时交易引擎、移动端极小包体或嵌入式固件：统一全局 `-fno-exceptions`（如 Google C++ 规范长期实践 [[18]](https://google.github.io/styleguide/cppguide.html#Exceptions)，顺带配合 `-fno-rtti`），直接卸掉 ~16% 的 `.eh_frame`/LSDA 体积并消除不可预测展开延迟，配合 `StatusOr`/`std::expected` 与静态初始化两段式工厂函数取代抛异常的构造函数。
 
 ![现代 C++ 四种错误处理范式全景对比：异常、std::expected、错误码与 -fno-exceptions](assets/14-exceptions-zero-cost-unwind-dwarf/fig-05.svg)
 *图 14-05：Itanium 异常、C++23 `std::expected`、整数错误码与 `-fno-exceptions` 的成本、组合性与适用边界对照。*
@@ -117,13 +117,13 @@
 
 ---
 
-## 5. 【公开事故】LTO、BOLT 与 `libc++abi` 异常处理三起真实上游缺陷复盘
+## 5. 【公开记录】LTO、BOLT 与 `libc++abi` 异常处理三起真实上游缺陷复盘
 
-【公开事故】由于异常展开横跨前端 IRGen、中端优化、链接器段布局、BOLT 重排与运行时库五层边界，任何一层的元信息契约松动都会导致「正常路径全绿、一抛异常进程直接秒挂」的灾难性事故。以下三起 2024–2026 年 LLVM 上游真实记录极具警示意义：
+【公开记录】由于异常展开横跨前端 IRGen、中端优化、链接器段布局、BOLT 重排与运行时库五层边界，任何一层的元信息契约松动都会导致「正常路径全绿、一抛异常进程直接中止」的严重故障。以下三起 2024–2026 年 LLVM 上游真实记录极具警示意义：
 
 1. LTO 中端将 `__cxa_throw` 误推为 `nounwind`（`llvm/llvm-project#120657`，2024-12-20 [[12]](https://github.com/llvm/llvm-project/issues/120657)）：在开启 LTO 且将 C++ 运行时一并纳入 Bitcode 链接视野时，`PostOrderFunctionAttrsPass` 对内部可见的 `__cxa_throw` 推导出了 `nounwind` 属性——结果调用方优化器以为它绝不会抛异常，随手把整条 `try`/`catch` 异常边与 Landing Pad 删了个精光，线上真正抛出异常时直接崩溃触发 `std::terminate`。
 2. BOLT 处理静态链接 glibc 二进制后抛异常触发运行期 `abort`（`llvm/llvm-project#142987`，2025-06-05 [[13]](https://github.com/llvm/llvm-project/issues/142987)）：对静态链接 glibc 的 C++ 二进制运行 `llvm-bolt` 重排函数布局后，正常逻辑全部跑通，但一旦执行 `throw` 立刻在展开阶段触发 `abort`——根因在于静态运行时初始化注册的 `.eh_frame` 偏移与 BOLT 重写后的代码段范围未能同步对齐。
-3. `libc++abi` 重抛外部异常（Foreign Exception）时未恢复强制展开（`llvm/llvm-project#248333`，2026-12-03 [[14]](https://github.com/llvm/llvm-project/issues/248333)）：在混用 POSIX 线程取消（`pthread_cancel`）等非 C++ 外部异常的场景下，若用户代码在 `catch(...)` 清理后执行 `throw;` 重抛，`libc++abi` 此前未正确续接强制展开状态（Forced Unwinding），导致线程取消流程意外中止。
+3. `libc++abi` 重抛外部异常（Foreign Exception）时未恢复强制展开（`llvm/llvm-project#248333`，2026-12-03 [[14]](https://github.com/llvm/llvm-project/issues/248333)）：在混用 POSIX 线程取消（`pthread_cancel`）等非 C++ 外部异常的场景下，若用户代码在 `catch(...)` 清理后执行 `throw;` 重抛，`libc++abi` 此前未正确续接强制展开状态（Forced Unwinding），导致线程取消流程意外中止（上游已提交修复 PR `#248333`，处于评审中）。
 
 ![libc++abi、LTO 与 BOLT 异常处理的三起真实上游缺陷复盘](assets/14-exceptions-zero-cost-unwind-dwarf/fig-07.svg)
 *图 14-07：LLVM `#120657`、`#142987` 与 `#248333` 三起跨 LTO、BOLT 与 `libc++abi` 的真实异常缺陷复盘。*
@@ -192,7 +192,7 @@ C++ 异常处理的三十年演化始终在「正常路径零成本」与「错�
 
 [13] LLVM Issue `#142987` — `Runtime abort during exception handling in bolted static glibc binary` (2025). [https://github.com/llvm/llvm-project/issues/142987](https://github.com/llvm/llvm-project/issues/142987)
 
-[14] LLVM PR `#248333` — `[libc++abi] Resume forced unwinding when rethrowing a foreign exception` (2026). [https://github.com/llvm/llvm-project/issues/248333](https://github.com/llvm/llvm-project/issues/248333)
+[14] LLVM PR `#248333` — `[libc++abi] Resume forced unwinding when rethrowing a foreign exception` (2026, open). [https://github.com/llvm/llvm-project/issues/248333](https://github.com/llvm/llvm-project/issues/248333)
 
 [15] Herb Sutter (ISO C++ Paper P0709R4) — Zero-Overhead Deterministic Exceptions: Throwing Values. [https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/p0709r4.pdf](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/p0709r4.pdf)
 

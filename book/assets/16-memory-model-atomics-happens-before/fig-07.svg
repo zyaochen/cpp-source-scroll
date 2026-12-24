@@ -41,9 +41,8 @@
 <text x="46.0" y="270.0" font-size="11" fill="#5C6378">2026-10 · libc++ 非对称栅栏</text>
 <rect x="46.0" y="275.0" width="90.5" height="18" rx="9" fill="#DBEAFE" stroke="#2563EB" stroke-width="1"/><text x="91.3" y="287.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E3A8A">读热写冷加速</text>
 <path d="M 224.7 236.2 C 224.6 257.8, 224.6 280.2, 224.6 301.9" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
-<text x="235.0" y="251.0" font-size="12.2" fill="#2B2D42">libc++ 引入内部非对称线程栅栏（</text>
-<text x="235.0" y="269.0" font-size="12.2" fill="#2B2D42">asymmetric thread fence / membarrier）</text>
-<text x="235.0" y="287.0" font-size="12.2" fill="#2B2D42">原语</text>
+<text x="235.0" y="251.0" font-size="12.2" fill="#2B2D42">libc++ 提案 PR 引入内部非对称线程栅栏（</text>
+<text x="235.0" y="269.0" font-size="12.2" fill="#2B2D42">asymmetric thread fence）原语</text>
 <path d="M 526.2 236.1 C 526.6 257.8, 526.0 280.2, 526.2 301.9" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
 <text x="536.7" y="251.0" font-size="12.2" fill="#2B2D42">借助 Linux sys_membarrier 把极高频读侧</text>
 <text x="536.7" y="269.0" font-size="12.2" fill="#2B2D42">的昂贵硬件屏障转移给极低频写侧</text>

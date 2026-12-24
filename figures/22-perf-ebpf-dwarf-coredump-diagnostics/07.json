@@ -18,7 +18,7 @@
       "badge": "pruneCache 崩",
       "tone": "rose",
       "cells": [
-        "llvm-symbolizer 在高并发清理缓存 pruneCache 时崩溃",
+        "llvm-symbolizer 处理大二进制触发 pruneCache 淘汰时崩溃",
         "大容量多二进制符号缓存淘汰触发悬垂引用",
         "符号化微服务设单进程 RSS 上限与自动隔离重启"
       ]
@@ -29,7 +29,7 @@
       "badge": "SHT_NOBITS 崩",
       "tone": "amber",
       "cells": [
-        "ld.lld 遇到异常 SHT_NOBITS .debug_info 段触发崩溃",
+        "ld.lld 打印未定义符号报错并读取 SHT_NOBITS .debug_info 时崩溃",
         "被错误剥离或损坏的第三方 .o 调试段破坏解析假设",
         "发版前 CI 跑 llvm-dwarfdump --verify 校验符号完好"
       ]
@@ -40,7 +40,7 @@
       "badge": "clang-tidy 崩",
       "tone": "blue",
       "cells": [
-        "clang-tidy 扫描菱形 C++20 模块再导出时触发断言崩",
+        "clang-tidy performance-use-std-move 扫描菱形模块再导出崩溃",
         "AST 跨模块导入合并路径存在未覆盖的再导出边界",
         "静态诊断任务配单文件超时沙箱，紧跟 LLVM 点版本修复"
       ]

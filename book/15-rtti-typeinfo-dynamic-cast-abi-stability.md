@@ -82,7 +82,7 @@ extern "C" void* __dynamic_cast(
 - 可一旦动态库编译时开启了 `-fvisibility=hidden` 而多态基类/异常类忘了标 `[[gnu::visibility("default")]]`，或者该类所有虚函数都写在头文件里（没有锚定在共享库 `.cpp` 里的 Key Function）叠加 `dlopen(..., RTLD_LOCAL)` 隔离符号空间，主程序和 `plugin.so` 就会各自持有一份地址完全不同的 `_ZTI_MyPlugin`。
 - 当 `__dynamic_cast` 或 `__gxx_personality_v0` 比对两个 `_ZTI` 地址时发现不相等，立刻冷酷宣判「不是同一个类」。
 
-值得注意的是，Apple ARM64 ABI 等现代平台（见下节 LLVM `#251731`）专门引入了「非唯一 RTTI（Non-Unique RTTI）」方案：在 `_ZTS` 指针最高位打上标志位，跨库判等时在指针不等时退回到 `strcmp` 比对完整修饰名串，以多花几纳秒的代价换取更快的动态库启动和更稳健的跨模块隔离。但在通用 Linux ELF 上，凡是跨越 `.so` 边界的多态类与异常类，仍必须显式导出 `visibility("default")` 并提供锚定在共享库 `.cpp` 中的 Key Function（如非内联虚析构函数）。
+Apple ARM64 ABI 等现代平台（见下节 LLVM `#251731`）专门引入了「非唯一 RTTI（Non-Unique RTTI）」方案：在 `_ZTS` 指针最高位打上标志位，跨库判等时在指针不等时退回到 `strcmp` 比对完整修饰名串，以多花几纳秒的代价换取更快的动态库启动和更稳健的跨模块隔离。但在通用 Linux ELF 上，凡是跨越 `.so` 边界的多态类与异常类，仍必须显式导出 `visibility("default")` 并提供锚定在共享库 `.cpp` 中的 Key Function（如非内联虚析构函数）。
 
 ![跨动态库（.so）的 RTTI 隐蔽陷阱：RTLD_LOCAL 与 -fvisibility=hidden 致 dynamic_cast 返回 nullptr](assets/15-rtti-typeinfo-dynamic-cast-abi-stability/fig-04.svg)
 *图 15-04：隐藏可见性或 `RTLD_LOCAL` 导致主程序与插件各持独立 `_ZTI`、令地址相等快路径误判失败的时序。*
@@ -97,17 +97,17 @@ extern "C" void* __dynamic_cast(
 
 答案只有三个残酷的字母：**ABI（Application Binary Interface）**。由于 C++ 长期缺乏像 Rust Cargo 那样「全依赖从源码统编」的单一包生态，整个 Linux 发行版、商业 SDK 与闭源驱动库都强依赖「用 GCC 11 编好的 `.so` 必须能无缝链接到 GCC 16 编好的主程序」。只要一个标准库类的内存字节布局（成员顺序、尺寸、虚表槽位或修饰名）发生哪怕 1 字节变化，新旧 `.o`/`.so` 混链就会立刻发生内存错位崩溃。
 
-2015 年 GCC 5 为满足 C++11 禁止 COW `std::string` 与 O(1) `std::list::size()` 要求，被迫通过 `inline namespace __cxx11` 推行双 ABI（`_GLIBCXX_USE_CXX11_ABI=0/1` [[6]](https://gcc.gnu.org/onlinedocs/libstdc++/manual/using_dual_abi.html)），引发了整个 Linux/Python 扩展生态长达数年的混链噩梦。汲取这次惨痛教训后，ISO C++ 委员会在 2020 年布拉格会议（围绕 Titus Winters 的 P1863R1《ABI - Now or Never》[[5]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2020/p1863r1.pdf)）上以压倒性票数决定优先守护 ABI 稳定——而代价就是 `std::regex` 与 `std::unordered_map` 的历史性能短板被永久锁死在旧名字下。现代工程与标准委员会共同摸索出了三条务实破局路：
+2015 年 GCC 5 为满足 C++11 禁止 COW `std::string` 与 O(1) `std::list::size()` 要求，被迫通过 `inline namespace __cxx11` 推行双 ABI（`_GLIBCXX_USE_CXX11_ABI=0/1` [[6]](https://gcc.gnu.org/onlinedocs/libstdc++/manual/using_dual_abi.html)），引发了整个 Linux/Python 扩展生态长达数年的混链难题。汲取这次惨痛教训后，ISO C++ 委员会在 2020 年布拉格会议（围绕 Titus Winters 的 P1863R1《ABI - Now or Never》[[5]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2020/p1863r1.pdf)）上以压倒性票数决定优先守护 ABI 稳定——而代价就是 `std::regex` 与 `std::unordered_map` 的历史性能短板被永久锁死在旧名字下。现代工程与标准委员会共同摸索出了三条务实破局路：
 
 1. 命名空间版本隔离：LLVM libc++ 将全部符号封装在 `inline namespace std::__1` 下（`ABI v1` [[7]](https://libcxx.llvm.org/ABIChangelog.html)），源码全量自建的大型仓可选用 `_LIBCPP_ABI_UNSTABLE`（`v2`）解锁寄存器传 `unique_ptr` 等优化，但不破坏公共发行版默认稳定线。
-2. 新名字旁路演进：不动老 `std::map` / `std::unordered_map`，而是推出全新名字的现代容器（C++23 `std::flat_map`、基于 SSE2/NEON 控制字节探测的 Abseil SwissTable `absl::flat_hash_map` [[18]](https://abseil.io/about/design/swisstables)、Boost `boost::unordered_flat_map`），以及用基于线性时间确定性有限自动机的 Google RE2 [[19]](https://github.com/google/re2) 与编译期正则库 CTRE 取代历史包袱沉重、容易因灾难性回溯（Catastrophic Backtracking）爆栈的 `std::regex`。
+2. 新名字旁路演进：不动老 `std::map` / `std::unordered_map`，而是推出全新名字的现代容器（C++23 `std::flat_map`、基于 SSE2/NEON 控制字节探测的 Abseil SwissTable `absl::flat_hash_map` [[18]](https://abseil.io/about/design/swisstables)、Boost `boost::unordered_flat_map`），以及用基于线性时间确定性有限自动机的 Google RE2 [[19]](https://github.com/google/re2) 与编译期正则库 CTRE 取代历史包袱沉重、容易因严重回溯（Catastrophic Backtracking）爆栈的 `std::regex`。
 3. 跨二进制边界收口为稳定 C ABI：凡是需要跨团队、跨编译器版本或长期分发 `.so` 插件的接口，核心内部尽情享受最新 C++23/26 特性，对外边界则只暴露纯 `extern "C"` 不透明句柄 + 结构体版本号字段。这种「C 边界 + 现代 C++ 内核」的架构模式，也是 SQLite、LLVM C API、ONNX Runtime 与众多主流基础软件能够横跨十余年编译器升级而永不断链的根本秘诀。
 
 此外，针对内部可全量源码统编的大型 Monorepo（单一代码仓），业界还流行「Live at Head」策略：全仓锁死单一 Clang/LLVM 与 libc++ 版本并随主干持续滚动升级，因此不再受制于跨发行版二进制 ABI 冻结，可以直接开启 `_LIBCPP_ABI_UNSTABLE`（ABI v2）与 `[[clang::trivial_abi]]`，同时把 `std::unique_ptr` 放进寄存器传递、精简 `std::string` 与 `std::shared_ptr` 布局，把标准库自身的性能潜力释放到极致。两种路线并无优劣之分，关键在于团队必须诚实识别自己的交付物究竟是「全量可控源码的内部服务」，还是「必须兼容任意下游编译器的二进制 SDK」。
 
 理解二进制 ABI 冻结还有一个极其实用的工程副产品：在设计自家基础库公共头文件时，任何放进 `class` 体内的私有成员变量、`inline` 函数体或模板参数列表，实质上都在你发布第一个 `.so` 版本的那一刻被永久焊进了下游二进制里。如果某个核心基础类将来必然要增删私有字段、替换内部缓存结构或切换第三方依赖，经典的 Pimpl（Pointer to Implementation，把所有私有字段藏在堆上独立 `struct Impl` 并只对外暴露一根 `std::unique_ptr<Impl>` 指针）或纯虚接口工厂模式，虽然每次构造多一次小堆分配，却能换来长达十年的零破坏二进制向后兼容——这正是 Qt、LLVM 与大型数据库客户端库跨越数代编译器仍能保持平滑升级的底层工程智慧。对于对堆分配极度敏感的嵌入式或底层库，还可以演进为「Fast Pimpl（在栈上预留定长 `alignas(MaxAlign) std::byte storage_[N]` 缓冲区并通过 placement new 原地构造 `Impl`）」，在保持类头尺寸固定、零外部头文件依赖的同时省去堆分配开销，但需在 `.cpp` 内部写 `static_assert(sizeof(Impl) <= N && alignof(Impl) <= MaxAlign)` 严格看守缓冲区边界。
 
-另一条常被忽视的 ABI 治理红线是标准库混链：哪怕你的业务代码只用到了一个看似人畜无害的 `std::string` 或 `std::vector`，只要主程序使用 GCC `libstdc++` 编译而某个第三方 `.a`/`.so` 使用 LLVM `libc++`（或旧版 `_GLIBCXX_USE_CXX11_ABI=0`）编译，两者在传递这些类型时就会因为 `std::__1::basic_string` 与 `std::__cxx11::basic_string` 符号名与字节布局截然不同而立刻在链接期失败或运行期踩踏堆内存。在多团队协同研发中，把编译器主版本、标准库实现与 ABI 宏写入顶层构建工具链锁文件，并配合 `abidiff` 在每次发版前对核心动态库做自动化的二进制导出符号与类布局比对，是杜绝此类隐蔽 ABI 破坏灾难的唯一可靠护城河。
+另一条常被忽视的 ABI 治理红线是标准库混链：哪怕你的业务代码只用到了一个看似人畜无害的 `std::string` 或 `std::vector`，只要主程序使用 GCC `libstdc++` 编译而某个第三方 `.a`/`.so` 使用 LLVM `libc++`（或旧版 `_GLIBCXX_USE_CXX11_ABI=0`）编译，两者在传递这些类型时就会因为 `std::__1::basic_string` 与 `std::__cxx11::basic_string` 符号名与字节布局截然不同而立刻在链接期失败或运行期踩踏堆内存。在多团队协同研发中，把编译器主版本、标准库实现与 ABI 宏写入顶层构建工具链锁文件，并配合 `abidiff` 在每次发版前对核心动态库做自动化的二进制导出符号与类布局比对，是杜绝此类隐蔽 ABI 破坏灾难的唯一可靠隔离屏障。
 
 ![二进制 ABI 冻结的沉重代价：std::regex、std::unordered_map 与 libstdc++/libc++ 应对路线](assets/15-rtti-typeinfo-dynamic-cast-abi-stability/fig-05.svg)
 *图 15-05：libstdc++ 双 ABI、libc++ `std::__1`、`std::unordered_map` 与 `std::regex` 的 ABI 锁死代价与绕过方案对照。*
@@ -117,7 +117,7 @@ extern "C" void* __dynamic_cast(
 当项目追求极致延迟（告别 38 ns 深搜）或需要全局开启 `-fno-rtti` 时，现代 C++ 早已沉淀出三套远胜 `dynamic_cast` 的工业级模式：
 
 1. LLVM 风格 `isa<T>` / `dyn_cast<T>` [[9]](https://llvm.org/docs/HowToSetUpLLVMStyleRTTI.html)：在封闭类层次的基类里存一个 2 B `enum Kind` 字段，每个派生类提供一个静态 `static bool classof(const Base* b)` 判断 `b->getKind()` 是否落在自身或子类的连续枚举区间内。它不仅快出 63 倍（~0.6 ns）、100% 兼容 `-fno-rtti`，还支持一条范围比较 `k >= FirstExpr && k <= LastExpr` 瞬间判断中间抽象基类。
-2. C++17 `std::variant<A, B, C>` + `std::visit` [[10]](https://en.cppreference.com/w/cpp/utility/variant)：面对类型集合固定且尺寸相近的状态机、协议消息体或词法 Token，直接用栈上标签联合体彻底消灭虚表指针与堆分配，且编译器会在新增类型漏写分支时当场报编译错误。
+2. C++17 `std::variant<A, B, C>` + `std::visit` [[10]](https://en.cppreference.com/w/cpp/utility/variant)：面对类型集合固定且尺寸相近的状态机、协议消息体或词法 Token，直接用栈上标签联合体消除虚表指针与堆分配，且编译器会在新增类型漏写分支时当场报编译错误。
 3. 开放虚方法派发：面对允许第三方动态扩展的开放插件体系，直接把行为定义为基类纯虚函数（单次 `vtable` 跳转仅 ~1.5 ns），从设计源头消灭外部调用方对具体派生类型的窥探。
 
 ![无 RTTI 高性能运行时类型识别三剑客：LLVM isa<T>、std::variant 与虚方法派发](assets/15-rtti-typeinfo-dynamic-cast-abi-stability/fig-06.svg)
@@ -125,13 +125,13 @@ extern "C" void* __dynamic_cast(
 
 ---
 
-## 4. 【公开事故】RTTI、`type_info` 与 ABI 的三起真实上游记录复盘
+## 4. 【公开记录】RTTI、`type_info` 与 ABI 的三起真实上游记录复盘
 
-【公开事故】RTTI 与 ABI 虽已历经近三十年打磨，但在 C++20/26 新特性叠加与 ARM64 新 ABI 演进下仍不断涌现值得警惕的上游真实记录：
+【公开记录】RTTI 与 ABI 虽已历经近三十年打磨，但在 C++20/26 新特性叠加与 ARM64 新 ABI 演进下仍不断涌现值得警惕的上游真实记录：
 
-1. `std::type_info::operator==` 在 UBSan 与 C++20 下触发无限递归（`llvm/llvm-project#48273`，2021-01-28 [[11]](https://github.com/llvm/llvm-project/issues/48273)）：在向 C++20 迁移并开启 UBSan 期间，C++20 新增的相等运算符自动重写规则与旧版 `type_info::operator==` 实现产生循环调用，导致简单的类型判等直接把调用栈打爆。
+1. `std::type_info::operator==` 在 UBSan 与 C++20 下触发无限递归（`llvm/llvm-project#48273`，2021-01-28 [[11]](https://github.com/llvm/llvm-project/issues/48273)）：在向 C++20 迁移并开启 UBSan 期间，C++20 新增的相等运算符自动重写规则与旧版 `type_info::operator==` 实现产生循环调用，导致简单的类型判等直接引发调用栈溢出。
 2. 常量求值期尝试销毁 `std::type_info` 触发 Clang 前端崩溃（`llvm/llvm-project#237168`，2026-10-30 [[12]](https://github.com/llvm/llvm-project/issues/237168)）：随着 C++20/23 放开越来越多运行时元信息进入 `constexpr` 上下文，当异常代码在常量求值期试图显式调用静态单例 `type_info` 的析构时，Clang 常量求值器因未拦截该非法销毁而直接崩溃。
-3. ARM64 相对 32 位虚表叠加非唯一 RTTI 支持演进（`llvm/llvm-project#251731`，2026-12-11 [[13]](https://github.com/llvm/llvm-project/issues/251731)）：在 ClangIR（CIR）适配 Apple ARM64 ABI 时，上游专门补齐了 `non-unique-rtti` 与 32 位相对虚表支持——也提醒所有跨平台 C++ 工程师，切忌在业务代码里直接拿 `&typeid(T)` 指针地址当全局唯一整型 Key 跨 `.so` 哈希，务必使用 `std::type_index` [[15]](https://en.cppreference.com/w/cpp/types/type_index) 或标准 `==` 运算符。
+3. ARM64 相对 32 位虚表叠加非唯一 RTTI 支持演进（`llvm/llvm-project#251731`，2026-12-11 [[13]](https://github.com/llvm/llvm-project/issues/251731)）：在 ClangIR（CIR）适配 Apple ARM64 ABI 时，上游提交专项 PR（评审中）以补齐 `non-unique-rtti` 与 32 位相对虚表支持——也提醒所有跨平台 C++ 工程师，切忌在业务代码里直接拿 `&typeid(T)` 指针地址当全局唯一整型 Key 跨 `.so` 哈希，务必使用 `std::type_index` [[15]](https://en.cppreference.com/w/cpp/types/type_index) 或标准 `==` 运算符。
 
 ![RTTI、`type_info` 与 ABI 跨平台演进的三起真实上游记录复盘](assets/15-rtti-typeinfo-dynamic-cast-abi-stability/fig-07.svg)
 *图 15-07：LLVM `#48273`、`#237168` 与 `#251731` 三起 RTTI 与 ABI 上游真实记录对照。*
@@ -198,7 +198,7 @@ extern "C" void* __dynamic_cast(
 
 [12] LLVM Issue `#237168` — `[Clang] Crash when attempting to destroy a type_info object in constant evaluation` (2026). [https://github.com/llvm/llvm-project/issues/237168](https://github.com/llvm/llvm-project/issues/237168)
 
-[13] LLVM PR `#251731` — `[CIR] Add CIRGenAppleARM64CXXABI and non-unique-rtti + 32 bit vtable` (2026). [https://github.com/llvm/llvm-project/issues/251731](https://github.com/llvm/llvm-project/issues/251731)
+[13] LLVM PR `#251731` — `[CIR] Add CIRGenAppleARM64CXXABI and non-unique-rtti + 32 bit vtable` (2026, open). [https://github.com/llvm/llvm-project/issues/251731](https://github.com/llvm/llvm-project/issues/251731)
 
 [14] ISO C++26 Paper P2996R13 — Reflection for C++26. [https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p2996r13.html](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p2996r13.html)
 

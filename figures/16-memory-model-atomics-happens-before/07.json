@@ -29,7 +29,7 @@
       "badge": "读热写冷加速",
       "tone": "blue",
       "cells": [
-        "libc++ 引入内部非对称线程栅栏（asymmetric thread fence / membarrier）原语",
+        "libc++ 提案 PR 引入内部非对称线程栅栏（asymmetric thread fence）原语",
         "借助 Linux sys_membarrier 把极高频读侧的昂贵硬件屏障转移给极低频写侧",
         "启示读多写少场景（如配置热更/RCU）可用非对称栅栏消灭读侧屏障税"
       ]

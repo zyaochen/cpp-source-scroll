@@ -33,7 +33,7 @@ int read_header(Packet* pkt) {
 }
 ```
 
-在 `-O0` 下，第 1 行解引用若遇到空指针直接段错误，第 2 行虽形同虚设但汇编里还能看到一条 `test rdi, rdi`。可一旦开启 `-O2`，即便把第 1 行藏在某个看似无害的内联辅助函数里，LLVM 也会按如下铁律推理：
+在 `-O0` 下，第 1 行解引用若遇到空指针直接段错误，第 2 行虽形同虚设但汇编里还能看到一条 `test rdi, rdi`。可一旦开启 `-O2`，即便把第 1 行藏在某个看似无害的内联辅助函数里，LLVM 也会按如下硬约束推理：
 
 1. Clang 前端在降低 `pkt->magic` 时发射一条 `load i32, ptr %pkt` 指令（且非 `addrspace` 零地址合法目标上默认零地址解引用即 UB）。
 2. 中端分析据此标记：凡是执行过第 1 行且未崩掉的控制流，必然满足 `%pkt != null`（并由 `FunctionAttrs` / `NonNull` 向上下游传播）。
@@ -41,7 +41,7 @@ int read_header(Packet* pkt) {
 
 更危险的情形发生在「先有防御检查、后有必达 UB」的反向场景：假设某个分支里有 `if (err) { log_err(); } ... /* 后续某处无条件触发 UB */`，只要中端证明无论怎么走都必达某条 UB，它可以逆着控制流一路向上宣判「那条分支根本不可能在合法程序里被进入」，从而把 UB 之前的副作用判断整片蒸发。正如 John Regehr 在经典系列文章 [[20]](https://blog.regehr.org/archives/213) 中反复警示的，以及 ISO C++ 未定义行为清单 [[17]](https://en.cppreference.com/w/cpp/language/ub) 所列举的数百项契约（除空指针解引用与有符号溢出外，还包括越界移位、数组越界一字节以外的指针算术、无副作用死循环、数据竞争与悬垂引用解引用），优化器严格遵循「仅对无 UB 执行轨迹保等价」：它从不保证 UB 发生之前的指令一定按源码顺序保全，因此任何企图「在触发 UB 之后靠程序崩溃兜底」或「先写 UB 再靠运行期测试没炸就当安全」的做法，在下一次升级编译器主版本或开启 ThinLTO 后都可能瞬间反噬。
 
-从编译原理视角看，为什么编译器不干脆为每种 UB 选一个硬件默认行为？以常见的空指针判空为例：若语言标准强制规定每次解引用必须先检测是否为 `0` 再抛出确定异常，那么绝大多数 C++ 循环体内每次访问成员指针都不得不额外插入比较与分支指令，彻底打破向量化与指令调度流水线；同样，若把有符号溢出固定为静默回绕，64 位处理器上的 32 位索引循环就失去单调性证明。现代 C++ 之所以能与手写汇编竞争最后 10%–20% 的硬件极限，代价正是把「遵守无 UB 契约」的责任转移给了开发者与 CI 里的 Sanitizer 工具链 [[1]](https://llvm.org/docs/LangRef.html)。
+从编译原理视角看，为什么编译器不干脆为每种 UB 选一个硬件默认行为？以常见的空指针判空为例：若语言标准强制规定每次解引用必须先检测是否为 `0` 再抛出确定异常，那么绝大多数 C++ 循环体内每次访问成员指针都不得不额外插入比较与分支指令，打破向量化与指令调度流水线；同样，若把有符号溢出固定为静默回绕，64 位处理器上的 32 位索引循环就失去单调性证明。现代 C++ 之所以能与手写汇编竞争最后 10%–20% 的硬件极限，代价正是把「遵守无 UB 契约」的责任转移给了开发者与 CI 里的 Sanitizer 工具链 [[1]](https://llvm.org/docs/LangRef.html)。
 
 ![未定义行为如何触发「时间旅行」优化：从局部 UB 到前置空判蒸发](assets/11-undefined-behavior-tbbaa-strict-aliasing/fig-01.svg)
 *图 11-01：源码隐含 UB 经 Clang 标注 `nsw`/`nonnull` 属性后，由 LLVM 中端反向推导并裁掉前置安全检查的时序。*
@@ -59,7 +59,7 @@ for (int i = 0; i < n; ++i) {
 
 如果 `i` 的自增 `++i` 允许合法回绕（例如改用 `uint32_t` 或全局开启 `-fwrapv` [[18]](https://clang.llvm.org/docs/ClangCommandLineReference.html)），当起始值接近 `UINT32_MAX` 时，`i` 可能在循环中途绕回 `0`，既可能把有限循环变成死循环，又破坏了地址偏移 `out + (int64_t)i` 的单调连续性。因此编译器要么在每轮迭代插入 32 位截断与符号扩展指令（`movsxd`），要么在循环前生成昂贵的运行期回绕守卫检查，严重拖累 `ScalarEvolution`（SCEV [[16]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Analysis/ScalarEvolution.cpp)）的趟数分析。
 
-而在标准 C++ 下，Clang 为有符号自增发射 `add nsw i32 %i, 1`（No Signed Wrap [[1]](https://llvm.org/docs/LangRef.html)）。凭借 `nsw` 契约，SCEV 一眼证明 `%i` 绝对单调递增且永不回绕，直接将 32 位循环变量拓宽为原生 64 位寄存器归纳变量，彻底消除每轮的符号扩展开销，并顺利交给 `LoopVectorize` 生成满速 8 路 AVX2 向量代码。
+而在标准 C++ 下，Clang 为有符号自增发射 `add nsw i32 %i, 1`（No Signed Wrap [[1]](https://llvm.org/docs/LangRef.html)）。凭借 `nsw` 契约，SCEV 一眼证明 `%i` 绝对单调递增且永不回绕，直接将 32 位循环变量拓宽为原生 64 位寄存器归纳变量，消除每轮的符号扩展开销，并顺利交给 `LoopVectorize` 生成满速 8 路 AVX2 向量代码。
 
 ![有符号整数溢出（nsw）如何释放 64 位归纳变量拓宽与 AVX2 向量化](assets/11-undefined-behavior-tbbaa-strict-aliasing/fig-04.svg)
 *图 11-04：有符号归纳变量凭借 `nsw` 拓宽为 64 位并满速 AVX2 向量化，对照 32 位回绕语义下的运行期守卫开销（来源：`calc/11.py`）。*
@@ -85,7 +85,7 @@ LLVM 的 `LICM` Pass 很想把不随 `i` 变化的 `x + 1` 提到循环外面的
 为了解决这一经典矛盾，LLVM 架构师在 IR 中精心设计了延迟毒值——`poison` [[1]](https://llvm.org/docs/LangRef.html) [[14]](https://alive2.llvm.org/)，并在 `llvm/lib/Analysis/ValueTracking.cpp` [[4]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Analysis/ValueTracking.cpp) 行 7856–8070 实现了一整套精确的毒值追踪函数（`propagatesPoison` 与 `isGuaranteedNotToBeUndefOrPoison`）：
 
 1. `undef`（正在逐步退役的旧语义）：表示任意未初始化位模式，且同一 SSA 值的多次使用竟然可以各自独立取不同数值（导致 `x - x` 不一定等于 `0`），在复杂代数化简里屡屡引发自相矛盾的优化漏洞。
-2. `poison`（现代 LLVM IR 的延迟毒值）：`add nsw` 溢出、`getelementptr inbounds` 越界或超宽移位不会立刻引爆 UB，而是产出一个 `poison` 标记值。只要这个 `poison` 没被真正用到（比如上述 `flag == false` 分支丢弃了它），程序安然无恙；它会沿着算术与普通逻辑指令继续向下传播，直到流入具有可见副作用的「雷区」——条件跳转 `br i1 %poison`、内存读写地址、除法除数或外部函数调用的 `noundef` 参数——那一刻才正式引爆为 Immediate UB。
+2. `poison`（现代 LLVM IR 的延迟毒值）：`add nsw` 溢出、`getelementptr inbounds` 越界或超宽移位不会立刻引发 UB，而是产出一个 `poison` 标记值。只要这个 `poison` 没被真正用到（比如上述 `flag == false` 分支丢弃了它），程序安然无恙；它会沿着算术与普通逻辑指令继续向下传播，直到流入具有可见副作用的「雷区」——条件跳转 `br i1 %poison`、内存读写地址、除法除数或外部函数调用的 `noundef` 参数——那一刻才正式引发为 Immediate UB。
 3. `freeze %x`（毒值防火墙指令）：当优化器需要把一条原本短路求值的逻辑（如 `a && b`）改写为无分支的 `select`/`and` 算术指令，或者把可能含毒的操作数喂给分支时，必须在关键节点插入 `freeze %x`——若 `%x` 是正常值则原样透传；若 `%x` 是 `poison` 或 `undef`，`freeze` 将其一次性固化成某个确定但任意的普通位值，彻底切断毒值继续扩散成 UB 的通道。
 
 ![LLVM IR 三态语义层级：undef、poison 与 freeze 阻断机制](assets/11-undefined-behavior-tbbaa-strict-aliasing/fig-02.svg)
@@ -121,7 +121,7 @@ Clang 在 `clang/lib/CodeGen/CodeGenTBAA.cpp:159` [[2]](https://github.com/llvm/
 
 1. 暴力指针强转 `uint32_t u = *(uint32_t*)&f;`：明确违背严格别名规则。`-O2` 下 TBAA 判定写入 `f` 与读取 `*(uint32_t*)&f` 属于 `NoAlias`，优化器完全合法地把读取指令重排到赋值之前，直接读出栈上未初始化的垃圾值。
 2. 联合体双关 `union { float f; uint32_t u; }`：虽然 C99 允许且 GCC/Clang 作为扩展部分容忍，但 ISO C++ 标准下读取非活跃联合体成员属于明确 UB，且极易踩中复杂结构体拷贝时的 TBAA 元数据缺陷（如下节 LLVM `#241249`）。
-3. `std::memcpy(&u, &f, sizeof(u));`：从 C++98 至今 100% 合法可移植。别担心函数调用开销——Clang 与 GCC 早已将定长 `memcpy` 识别为内置语义，在 x86-64 `-O2` 下彻底消除调用，编译成单条寄存器搬运指令 `movd eax, xmm0`。
+3. `std::memcpy(&u, &f, sizeof(u));`：从 C++98 至今 100% 合法可移植。别担心函数调用开销——Clang 与 GCC 早已将定长 `memcpy` 识别为内置语义，在 x86-64 `-O2` 下消除调用，编译成单条寄存器搬运指令 `movd eax, xmm0`。
 4. C++20 `std::bit_cast<uint32_t>(f)` [[7]](https://en.cppreference.com/w/cpp/numeric/bit_cast)：现代 C++ 的绝对首选。不仅 100% 合法、零开销编译为单条 `movd`，而且在编译期强制约束源与目标尺寸完全一致且均为 `TriviallyCopyable`，更支持在 `constexpr`/`consteval` 常量求值期直接运行（见 [CPP-07](./07-constexpr-consteval-compile-time-eval.md)）。
 
 ![C++ 类型双关（Type Punning）四种写法的合法性与汇编开销对照](assets/11-undefined-behavior-tbbaa-strict-aliasing/fig-05.svg)
@@ -147,9 +147,9 @@ ISO C++ 用三代连续提案终于把这块拼图彻底补全：
 
 ---
 
-## 5. 【公开事故】LLVM 23.x TBAA 与 `poison` 四起真实上游误编译复盘
+## 5. 【公开记录】LLVM 23.x TBAA 与 `poison` 四起真实上游误编译复盘
 
-【公开事故】TBAA 元数据树与 `poison`/`freeze` 语义的精密程度，同样考验着编译器实现者自身。仅在 2026 年 11 月至 12 月两个月间，`llvm/llvm-project` 上游就连续披露并修复了四起极具代表性的真实 `-O3`/中后端误编译：
+【公开记录】TBAA 元数据树与 `poison`/`freeze` 语义的精密程度，同样考验着编译器实现者自身。仅在 2026 年 11 月至 12 月两个月间，`llvm/llvm-project` 上游就连续披露并推进了四起具有代表性的 `-O3`/中后端误编译记录（含评审中的修复 PR `#251735`）：
 
 1. `union` 成员拷贝错打 `!tbaa.struct` 引发 `-O3` 误编译（`llvm/llvm-project#241249`，2026-11-11 [[10]](https://github.com/llvm/llvm-project/issues/241249)）：在拷贝包含 `union` 的聚合体成员时，Clang `CodeGenTBAA` 错误地发射了带具体类型的 `!tbaa.struct` 标签，遗漏了联合体成员之间的 `may-alias` 语义，导致 `-O3` 优化器将相关读写错误重排。
 2. 跨标准 LTO 下 `_Bool` TBAA 名称分歧导致误判 `NoAlias`（`llvm/llvm-project#241260`，2026-11-11 [[11]](https://github.com/llvm/llvm-project/issues/241260)）：同一天披露的另一起缺陷表明，Clang 在 `-std=c17` 与 `-std=c23` 下为 `_Bool` 生成的 TBAA 类型树节点名称竟然不同；当两个不同标准编译出的 `.o` 文件进入 LTO 合并优化时，`TypeBasedAliasAnalysis` 判定这两个 `_Bool` 属于不相交分支（`NoAlias`），直接在 `-O3` 下产出错误机器码。这给多语言/多标准混编开启 LTO 敲响了警钟：务必统一整个链接域的 `-std` 与 ABI 编译标志。
@@ -159,7 +159,7 @@ ISO C++ 用三代连续提案终于把这块拼图彻底补全：
 ![LLVM 23.x TBAA 与 poison 语义四起真实上游误编译复盘（2026-11/12）](assets/11-undefined-behavior-tbbaa-strict-aliasing/fig-07.svg)
 *图 11-07：LLVM `#241249`、`#241260`、`#251735` 与 `#254656` 四起 TBAA 与 `poison`/`freeze` 真实误编译对照。*
 
-面对任何「`-O0` 正常、`-O2` 失常」的疑难故障，按四步排查树隔离根因可避免无头苍蝇式的盲猜：先跑 `-fsanitize=address,undefined -O1`（Clang UBSan [[5]](https://clang.llvm.org/docs/UndefinedBehaviorSanitizer.html)）；若零报错，临时追加 `-fno-strict-aliasing` 或 `-fwrapv` 做对照实验快速判定是否为 TBAA 别名或溢出隐患；再叠加 MSan/TSan 排清未初始化读与数据竞争；全部清白后才用 `-opt-bisect-limit` 锁定上游 Pass。
+面对任何「`-O0` 正常、`-O2` 失常」的疑难故障，按四步排查树隔离根因可避免无序排查：先跑 `-fsanitize=address,undefined -O1`（Clang UBSan [[5]](https://clang.llvm.org/docs/UndefinedBehaviorSanitizer.html)）；若零报错，临时追加 `-fno-strict-aliasing` 或 `-fwrapv` 做对照实验快速判定是否为 TBAA 别名或溢出隐患；再叠加 MSan/TSan 排清未初始化读与数据竞争；全部清白后才用 `-opt-bisect-limit` 锁定上游 Pass。
 
 ![C++ 未定义行为与别名问题四步排查树](assets/11-undefined-behavior-tbbaa-strict-aliasing/fig-08.svg)
 *图 11-08：基于 UBSan/ASan、`-fno-strict-aliasing`/`-fwrapv` 隔离实验与 MSan/TSan 的四步 UB 排障决策树。*
@@ -185,13 +185,13 @@ ISO C++ 用三代连续提案终于把这块拼图彻底补全：
 - [ ] CI 全量单测常驻 `-fsanitize=address,undefined -fno-sanitize-recover=all`：把有符号溢出、空指针解引用、越界移位、未对齐访存与非法枚举值在代码合入前 100% 拦死，绝不允许带 UBSan 告警上线。
 - [ ] 全仓禁止 `*(T*)&x` 指针强转双关与 `union` 读非活跃成员：一律替换为 C++20 `std::bit_cast<To>(from)` 或 C++17 `std::memcpy(&to, &from, sizeof(to))`，零运行期开销且 100% 免受 TBAA 误伤（防 `#241249`）。
 - [ ] 永远不要在「解引用指针之后」才判空：代码评审中对所有先 `p->field` 后 `if (!p)` 的写法一律打回，防止 `-O2` 借助 `nonnull` 属性静默删掉安全防御分支。
-- [ ] 遇到老旧遗留 C/C++ 代码库暂无法彻底清除指针别名违规时，按目标文件粒度隔离 `-fno-strict-aliasing`：切勿为了兼容一个古老第三方协议解析文件而把整个高性能核心引擎的 TBAA 全部关掉（避免热循环多出 1 亿次冗余加载）。
+- [ ] 遇到老旧遗留 C/C++ 代码库暂无法清除指针别名违规时，按目标文件粒度隔离 `-fno-strict-aliasing`：切勿为了兼容一个古老第三方协议解析文件而把整个高性能核心引擎的 TBAA 全部关掉（避免热循环多出 1 亿次冗余加载）。
 - [ ] 零拷贝解析网络帧或 `mmap` 共享内存时显式使用 `std::start_lifetime_as<T>`（C++23）或 `std::memcpy` 到局部栈结构体：告别在原始 `uint8_t*` 上直接强转结构体指针的 UB 灰区与未对齐崩溃。
 - [ ] 跨模块开启 ThinLTO/Full LTO 时统一整个链接域的 `-std=` 语言标准与编译标志：避免混用不同标准引发类似 LLVM `#241260` 的跨 TU TBAA 类型名不一致误判 `NoAlias`。
 - [ ] 对外暴露的整数算术边界（如协议长度、分配尺寸 `count * elem_size`）使用显式溢出检查内置函数 `__builtin_mul_overflow` / `__builtin_add_overflow`：不依赖事后判断 `a + b < a`（在有符号 `nsw` 下该判断本身就会被优化成恒假）。
 - [ ] 生产构建默认开启 `-ftrivial-auto-var-init=zero`（向 C++26 Erroneous Behavior 提前看齐）：以低于 1% 的极小成本消除绝大多数局部栈未初始化信息泄漏与不可复现野值崩溃。
 - [ ] 排查「`-O0` 对、`-O2` 错」时严格用对比实验法：先跑 ASan+UBSan → 再分别单试 `-fno-strict-aliasing` 与 `-fwrapv` → 再跑 MSan/TSan → 均清白才用 `-mllvm -opt-bisect-limit` 定界上游 Pass。
-- [ ] 定期使用 Clang `-Wstrict-aliasing`、`-Wuninitialized` 与 `-Wnull-dereference` 作为编译期第一道防线，并与运行期 UBSan 形成静动互补。
+- [ ] 定期使用 Clang `-Wstrict-aliasing`、`-Wuninitialized` 与 `-Wnull-dereference` 作为编译期第一道检查机制，并与运行期 UBSan 形成静动互补。
 
 ---
 
@@ -219,7 +219,7 @@ ISO C++ 用三代连续提案终于把这块拼图彻底补全：
 
 [11] LLVM Issue `#241260` — `[clang][TBAA] _Bool TBAA name depends on -std; C17+C23 LTO gives NoAlias (miscompile at -O3)` (2026). [https://github.com/llvm/llvm-project/issues/241260](https://github.com/llvm/llvm-project/issues/241260)
 
-[12] LLVM PR `#251735` — `[ConstraintElim] Fix miscompile: loop phi bound by a poison start` (2026). [https://github.com/llvm/llvm-project/issues/251735](https://github.com/llvm/llvm-project/issues/251735)
+[12] LLVM PR `#251735` — `[ConstraintElim] Fix miscompile: loop phi bound by a poison start` (2026, open). [https://github.com/llvm/llvm-project/issues/251735](https://github.com/llvm/llvm-project/issues/251735)
 
 [13] LLVM Issue `#254656` — `[AArch64][SelectionDAG] Miscompile: foldSelectCCToShiftAnd does not freeze a possibly poison operand` (2026). [https://github.com/llvm/llvm-project/issues/254656](https://github.com/llvm/llvm-project/issues/254656)
 

@@ -45,11 +45,11 @@
 <text x="235.0" y="266.0" font-size="12.2" fill="#2B2D42">早先 libc++ 的 ranges::search 与 ranges::</text>
 <text x="235.0" y="284.0" font-size="12.2" fill="#2B2D42">min/max 慢于传统 std:: 算法</text>
 <path d="M 526.2 251.1 C 526.6 284.0, 525.9 318.0, 526.2 350.9" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
-<text x="536.7" y="266.0" font-size="12.2" fill="#2B2D42">上游为连续范围与分段迭代器补齐向量化特</text>
-<text x="536.7" y="284.0" font-size="12.2" fill="#2B2D42">化，消除抽象性能落差</text>
+<text x="536.7" y="266.0" font-size="12.2" fill="#2B2D42">上游提交 PR 为连续范围与分段迭代器补齐</text>
+<text x="536.7" y="284.0" font-size="12.2" fill="#2B2D42">向量化特化，缩小抽象开销差</text>
 <path d="M 827.9 250.9 C 828.5 284.0, 827.4 318.0, 828.4 350.8" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
-<text x="838.3" y="266.0" font-size="12.2" fill="#2B2D42">升级新版本标准库即可白嫖 ranges:: 算法底</text>
-<text x="838.3" y="284.0" font-size="12.2" fill="#2B2D42">层 SIMD 优化</text>
+<text x="838.3" y="266.0" font-size="12.2" fill="#2B2D42">跟进合并后升级标准库即可直接获得 ranges::</text>
+<text x="838.3" y="284.0" font-size="12.2" fill="#2B2D42">算法底层 SIMD 优化</text>
 <rect x="30.0" y="365.0" width="1100.0" height="78.0" rx="8.0" fill="#FFFFFF" fill-opacity="0.9"/><path d="M 38.4 364.3 Q 579.3 364.7, 1122.2 365.2 Q 1129.6 365.1, 1130.2 372.4 Q 1131.1 404.0, 1129.8 435.0 Q 1130.1 443.3, 1122.1 442.4 Q 578.8 442.2, 38.5 442.7 Q 29.6 443.1, 30.1 435.0 Q 31.1 404.3, 30.0 373.4 Q 29.3 364.4, 38.5 364.4" fill="none" stroke="#CFC7B6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 38.5 365.5 Q 579.2 364.3, 1121.6 364.3 Q 1129.8 365.2, 1130.0 372.2 Q 1128.8 404.5, 1129.2 435.3 Q 1130.7 443.9, 1122.4 442.4 Q 581.4 442.0, 38.0 442.2 Q 30.2 442.2, 29.2 435.5 Q 29.2 405.5, 29.6 372.4 Q 29.6 365.1, 38.5 365.4" fill="none" stroke="#CFC7B6" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
 <rect x="32.0" y="367.0" width="6" height="74.0" rx="3" fill="#B45309" opacity="0.82"/>
 <text x="46.0" y="386.0" font-family="'HanziPen SC', 'Kaiti SC', 'STKaiti', 'LXGW WenKai', 'Comic Sans MS', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif" font-size="13.5" font-weight="700" fill="#78350F">LLVM #237594</text>

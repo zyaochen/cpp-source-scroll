@@ -8,7 +8,7 @@
 
 ## 主旨与边界
 
-现代 C++ 在过去三十年间完成了从「带类的 C」到「覆盖编译期元编程、极致硬件控制、百万并发异步与亚百分点生产安全加固」的脱胎换骨。双主流开源工具链也同步进化到了全新高度：LLVM/Clang/libc++/lld/BOLT/compiler-rt `23.1.8` 与 GCC/libstdc++ `16.2.0` 不仅支撑起了 C++20/23 全量特性（Concepts、Modules、Coroutines、Ranges、`mdspan`、`expected`）与 C++26 前沿支柱（`std::execution` P2300、Contracts P2900、Erroneous Behavior P2795、`std::simd` P1928），更把 ThinLTO + PGO + BOLT、Per-CPU `tcmalloc`/精细 Size Class `jemalloc`、libc++ Hardening Fast（~0.3% 税）、Clang CFI 与 Split-DWARF/eBPF 全栈排障变成了开箱即用的生产基础设施。全书按「机制 → 源码 → 演进」三步串起一条完整的 C++ 源码长卷：
+现代 C++ 在过去三十年间完成了从「带类的 C」到「覆盖编译期元编程、极致硬件控制、百万并发异步与亚百分点生产安全加固」的显著提升。双主流开源工具链也同步进化到了全新高度：LLVM/Clang/libc++/lld/BOLT/compiler-rt `23.1.8` 与 GCC/libstdc++ `16.2.0` 不仅支撑起了 C++20/23 全量特性（Concepts、Modules、Coroutines、Ranges、`mdspan`、`expected`）与 C++26 前沿支柱（`std::execution` P2300、Contracts P2900、Erroneous Behavior P2795、`std::simd` P1928），更把 ThinLTO + PGO + BOLT、Per-CPU `tcmalloc`/精细 Size Class `jemalloc`、libc++ Hardening Fast（~0.3% 税）、Clang CFI 与 Split-DWARF/eBPF 全栈排障变成了开箱即用的生产基础设施。全书按「机制 → 源码 → 演进」三步串起一条完整的 C++ 源码长卷：
 
 - 机制：每个语言与库抽象在内存布局、寄存器 ABI、SSA IR、缓存行、内核 futex 与系统调用里的精确语义、不变量和失效边界，配最小反例与纯 Python 可复算的字节/时延/吞吐算例。
 - 源码：直接锚定 LLVM `llvmorg-23.1.8`（commit `8bd1f7f0e7`）与 GCC `releases/gcc-16.2.0`（commit `78d4ac73dd`）的真实文件路径、核心数据结构、Pass 入口与实测常量，帮读者绕开大量停留在 C++98/11 时代的陈旧经验（如 `std::string` 早已全面告别 COW、`vector::operator[]` 在 Hardening Fast 下仅 ~0.3% CPU 税、`std::atomic<uint32_t>::wait` 将同步占位从 96 B 压瘦至 4 B、C++20 协程帧仅 192 B 等）。
@@ -17,7 +17,7 @@
 ![现代 C++（C++98 → C++26）与双编译器工具链（LLVM 23.1.8 + GCC 16.2.0）四代跃迁全景](assets/00-index/fig-01.svg)
 *图 00-01：现代 C++ 标准与 LLVM/GCC 工具链从 C++98 经典奠基到 C++26 安全与可观测闭环的四代架构演进。*
 
-全书规模：22 篇正文 + 1 篇总览索引、199 张手绘 SVG（每篇 9 张 + 本篇总览 1 张）、66 起公开事故与上游记录、22 份纯标准库可复算 Python 算例脚本、446 条一手引用。
+全书规模：22 篇正文 + 1 篇总览索引、199 张手绘 SVG（每篇 9 张 + 本篇总览 1 张）、66 起公开缺陷与上游记录、22 份纯标准库可复算 Python 算例脚本、446 条一手引用。
 
 与兄弟书的分工（按需跳转，不重复展开）：
 
@@ -56,7 +56,7 @@
 | `make_shared` 大对象析构后内存不归还，或高频 `shared_ptr` 原子计数成热点 | [CPP-03](./03-raii-smart-pointers-control-blocks.md) | [CPP-13](./13-allocators-pmr-tcmalloc-jemalloc.md)、[CPP-16](./16-memory-model-atomics-happens-before.md) |
 | 模板报错上千行、重载命中意外函数或大型工程编译太慢 | [CPP-05](./05-templates-name-lookup-overload-adl.md) | [CPP-06](./06-concepts-constraints-sfinae-subsumption.md)、[CPP-08](./08-modules-bmi-pch-build-scalability.md) |
 | 升级 Clang/GCC 后 `-O2` 行为变化、空指针检查被优化删掉或类型双关踩雷 | [CPP-11](./11-undefined-behavior-tbbaa-strict-aliasing.md) | [CPP-10](./10-llvm-ir-ssa-passes-vectorization.md)、[CPP-20](./20-sanitizers-asan-tsan-msan-ubsan.md) |
-| 链接器 OOM、发版二进制臃肿或想靠编译链白嫖 15%–27% CPU 吞吐 | [CPP-12](./12-elf-linking-lto-thinlto-pgo-bolt.md) | [CPP-22](./22-perf-ebpf-dwarf-coredump-diagnostics.md) |
+| 链接器 OOM、发版二进制臃肿或想靠编译链直接获得 15%–27% CPU 吞吐 | [CPP-12](./12-elf-linking-lto-thinlto-pgo-bolt.md) | [CPP-22](./22-perf-ebpf-dwarf-coredump-diagnostics.md) |
 | 容器 RSS 长期爬坡碎片虚高，或高频小对象堆分配成 CPU 热点 | [CPP-13](./13-allocators-pmr-tcmalloc-jemalloc.md) | [CPP-04](./04-string-sso-vector-deque-containers.md)、[CPP-22](./22-perf-ebpf-dwarf-coredump-diagnostics.md) |
 | 32 核高并发抛异常延迟雪崩，或跨 `.so` `dynamic_cast` 返回 `nullptr` | [CPP-14](./14-exceptions-zero-cost-unwind-dwarf.md) | [CPP-15](./15-rtti-typeinfo-dynamic-cast-abi-stability.md) |
 | x86 跑得好好的无锁代码迁 ARM64 随机崩溃，或多核伪共享吞吐倒退 | [CPP-16](./16-memory-model-atomics-happens-before.md) | [CPP-17](./17-mutex-futex-condition-variable-latch.md)、[CPP-22](./22-perf-ebpf-dwarf-coredump-diagnostics.md) |

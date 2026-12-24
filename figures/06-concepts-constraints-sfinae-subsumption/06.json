@@ -84,7 +84,7 @@
       "to": "cache",
       "t1": 4.4,
       "t2": 5.2,
-      "label": "cand2 复用同 Concept → Hit!",
+      "label": "cand2 复用同 Concept → Hit",
       "mono": true,
       "tone": "green"
     }

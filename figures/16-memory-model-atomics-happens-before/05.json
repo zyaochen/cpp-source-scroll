@@ -23,7 +23,7 @@
     {
       "id": "cas",
       "label": "CAS(head, A, B)",
-      "role": "地址相同误成功！",
+      "role": "地址相同误成功",
       "tone": "amber",
       "icon": "bolt"
     },
@@ -40,7 +40,7 @@
       "node": "cas",
       "t": 3.4,
       "kind": "dot",
-      "label": "ABA 命中：B 已被 free，head 指向悬垂内存！",
+      "label": "ABA 命中：B 已被 free，head 指向悬垂内存",
       "tone": "rose"
     },
     {

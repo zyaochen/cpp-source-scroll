@@ -14,7 +14,7 @@
       "id": "o_clause",
       "kind": "recommend",
       "label": "单 requires 子句：requires Integral<T> && (sizeof(T) >= 4)",
-      "detail": "直接接编译期 bool 约束表达式；写错 requires { is_integral_v<T>; } 只查语法合法恒为 true！",
+      "detail": "直接接编译期 bool 约束表达式；写错 requires { is_integral_v<T>; } 只查语法合法恒为 true",
       "tone": "green"
     },
     {
@@ -63,5 +63,5 @@
       "tone": "amber"
     }
   ],
-  "note": "高频致命笔误：concept Bad = requires { std::is_integral_v<T>; }; 对任何类型都恒为 true，漏了内层 requires！"
+  "note": "高频致命笔误：concept Bad = requires { std::is_integral_v<T>; }; 对任何类型都恒为 true，漏了内层 requires"
 }

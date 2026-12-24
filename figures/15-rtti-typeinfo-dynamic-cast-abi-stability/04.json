@@ -47,7 +47,7 @@
       "node": "res",
       "t": 4.8,
       "kind": "dot",
-      "label": "同类型 dynamic_cast 返回 nullptr 或 catch 漏接！",
+      "label": "同类型 dynamic_cast 返回 nullptr 或 catch 漏接",
       "tone": "rose"
     }
   ],
@@ -75,7 +75,7 @@
       "to": "res",
       "t1": 3.8,
       "t2": 4.6,
-      "label": "仅比指针地址 → 判为不等！",
+      "label": "仅比指针地址 → 判为不等",
       "mono": false,
       "tone": "rose"
     }
@@ -84,7 +84,7 @@
     {
       "node": "cmp",
       "t": 3.2,
-      "text": "根治法：跨 .so 多态基类与异常类必须标 visibility(\"default\") 并给出锚定在共享库内的 Key Function，确保全进程 _ZTI 唯一！",
+      "text": "根治法：跨 .so 多态基类与异常类必须标 visibility(\"default\") 并给出锚定在共享库内的 Key Function，确保全进程 _ZTI 唯一",
       "side": "bottom",
       "tone": "blue"
     }

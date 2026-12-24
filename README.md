@@ -12,7 +12,7 @@
 
 - **22 篇正文 + 1 篇总览**，六阶段：对象模型、Itanium ABI 与类型系统 → 模板、元编程、概念与编译期计算 → 前端解析、LLVM IR、优化管线与链接 → 内存管理、异常机制与运行时库 → 并发内存模型、原子原语与协程异步 → 安全加固、Sanitizer 源码与生产排障
 - **199 张手绘 SVG**（每篇 9 张 + 总览 1 张，统一由 [sketch-figure](https://github.com/zyaochen/skills) 引擎在 spec 上确定性生成，禁止 `<foreignObject>` 与外链字体）
-- **66 起公开事故与上游记录**（全部来自 LLVM/Clang/libc++/lld/compiler-rt、GCC/libstdc++、tcmalloc、jemalloc 等社区的公开 Issue、PR 与安全工程报告）与 22 份纯标准库可复算 Python 算例脚本
+- **66 起公开缺陷与上游记录**（全部来自 LLVM/Clang/libc++/lld/compiler-rt、GCC/libstdc++、tcmalloc、jemalloc 等社区的公开 Issue、PR 与安全工程报告）与 22 份纯标准库可复算 Python 算例脚本
 - **446 条一手引用**，全部核对至双工具链源码树与公开一手资料
 
 它不教「C++ 语法入门」。它聚焦在：现代 C++ 抽象如何映射到底层内存、汇编、编译器 Pass 与操作系统原语，哪些地方真的零开销、哪些地方藏着抽象泄漏与 ABI/UB 悬崖，以及生产环境如何低成本完成安全加固与故障定界。
@@ -48,7 +48,7 @@ python3 tools/build_figures.py --check    # 配图 spec ↔ SVG 一致性
 
 ## 限制
 
-- 所有事实只用公开来源。「公开事故」标【公开事故】并附公开 Issue、PR 或报告链接；按机制构造的算例标【示意】，参数可由对应算例脚本复算。
+- 所有事实只用公开来源。上游缺陷、安全记录与演进提案标【公开记录】并附公开 Issue、PR 或报告链接；按机制构造的算例标【示意】，参数可由对应算例脚本复算。
 - 内存布局与性能常数锚定 64 位 Linux（x86-64 System V ABI / Itanium C++ ABI 及明确标注的 ARM64 对比），不替代目标硬件上的真实业务基准压测。
 - LLVM、GCC 与 ISO C++ 标准持续演进，内部行号与实验标志可能随上游版本变动。如发现过期或疏漏，欢迎提 Issue。
 

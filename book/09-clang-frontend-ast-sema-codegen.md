@@ -69,14 +69,14 @@ Widget x(Gadget());
 2. 调用 `isCXXDeclarationSpecifier()` 与 `isCXXSimpleDeclaration()` 向前探测，返回三态结果 `TPResult::True`、`TPResult::False` 或 `TPResult::Ambiguous`；期间只做纯词法与轻量类型名查询，绝不修改任何符号表状态，也不分配重型 AST 节点。
 3. 一旦探测结束，调用 `TPA.Revert()`（触发 `Preprocessor::Backtrack()`）把词法游标瞬间退回原始起点（零 AST 节点污染、零内存泄漏），再根据探测结论走确定性的「声明解析」或「表达式解析」路径。
 
-按照 ISO C++ 标准 `[stmt.ambig]` [[10]](https://en.cppreference.com/w/cpp/language/direct_initialization) 铁律：凡是文法上既能解析成声明、又能解析成表达式的语句，一律强制判定为声明。于是 `Widget x(Gadget());` 被冷酷地解析成了「声明一个名为 `x`、返回值为 `Widget`、参数是一个无参返回 `Gadget` 的函数指针 `Gadget (*)()` 的函数」——这就是 Scott Meyers 命名的「最令人烦恼的解析（Most Vexing Parse）」。C++11 引入统一大括号初始化 `Widget x{Gadget{}};` 后，大括号绝不匹配函数形参列表，从语法根源上彻底消灭了这类歧义。
+按照 ISO C++ 标准 `[stmt.ambig]` [[10]](https://en.cppreference.com/w/cpp/language/direct_initialization) 硬约束：凡是文法上既能解析成声明、又能解析成表达式的语句，一律强制判定为声明。于是 `Widget x(Gadget());` 被冷酷地解析成了「声明一个名为 `x`、返回值为 `Widget`、参数是一个无参返回 `Gadget` 的函数指针 `Gadget (*)()` 的函数」——这就是 Scott Meyers 命名的「最令人烦恼的解析（Most Vexing Parse）」。C++11 引入统一大括号初始化 `Widget x{Gadget{}};` 后，大括号绝不匹配函数形参列表，从语法根源上消除了这类歧义。
 
 ![Clang 试探性解析与 Most Vexing Parse 声明优先裁决树](assets/09-clang-frontend-ast-sema-codegen/fig-03.svg)
 *图 09-03：Clang `ParseTentative.cpp:19` `isCXXDeclarationStatement` 的前瞻回退机制与 Most Vexing Parse 声明优先裁决树。*
 
-### 2.2 【公开事故】Clang 解析与试探性解析的真实上游缺陷（`#9467`/`#18032`、`#249610`、`#139901`）
+### 2.2 【公开记录】Clang 解析与试探性解析的真实上游缺陷（`#9467`/`#18032`、`#249610`、`#139901`）
 
-【公开事故】试探性解析既要精准回滚词法状态，又要兼顾诊断提示与 IDE 补全，在 LLVM 历史上及 2025–2026 年都留下了清晰的真实缺陷记录：
+【公开记录】试探性解析既要精准回滚词法状态，又要兼顾诊断提示与 IDE 补全，在 LLVM 历史上及 2025–2026 年都留下了清晰的真实缺陷记录：
 
 1. Most Vexing Parse 诊断盲区（`llvm/llvm-project#9467` [[14]](https://github.com/llvm/llvm-project/issues/9467) 与 `#18032` [[15]](https://github.com/llvm/llvm-project/issues/18032)）：Clang 虽然提供了 `-Wvexing-parse` 告警 [[20]](https://clang.llvm.org/docs/ClangCommandLineReference.html)，但早期启发式仅覆盖了最典型的局部函数声明模式；当同样的歧义写法出现在非局部命名空间作用域或特定嵌套构造表达式时，告警会静默漏报，开发者直到下游调用 `x.run()` 报「`x` 是函数而非对象」才恍然大悟。
 2. 试探解析遇到非法 `decltype` 导致代码补全定位偏移（`llvm/llvm-project#249610`，2026-12-07 [[16]](https://github.com/llvm/llvm-project/issues/249610)）：当用户在 IDE（clangd）里敲下一半未闭合的 `decltype(...)` 表达式时，试探性解析在回退期间未能对齐 `EndLoc` 源码结束位置，直接干扰了下游代码补全的上下文定位，上游于 2026 年 12 月专项修复了该位置对齐逻辑。
@@ -143,7 +143,7 @@ Clang 前端内存管理的设计极其干净利落，在 Clang Internals 手册
 
 二十年来 Clang 前端持续领跑 C++ 工具链创新，走过了四个清晰阶段：
 
-1. 2007–2013（Library-First 破局）：以不可变 `BumpPtrAllocator` AST、32 位紧致 `SourceLocation` 与手写递归下降彻底重塑传统编译器黑盒形象，提供精确到列、自带 Fix-It 修复建议的错误诊断。
+1. 2007–2013（Library-First 破局）：以不可变 `BumpPtrAllocator` AST、32 位紧致 `SourceLocation` 与手写递归下降改变了传统编译器黑盒形象，提供精确到列、自带 Fix-It 修复建议的错误诊断。
 2. 2014–2020（全栈工具生态成形）：借同一套前端内核孵化出 clangd、clang-tidy、clang-format 与 `-ftime-trace`，奠定现代 C++ IDE 与静态分析基础设施。
 3. 2021–2024（模块化与 Bytecode VM）：直面 C++20/23 前端瓶颈，推出 Reduced BMI 与全新字节码常量求值器。
 4. 2025–2026（ClangIR / CIR 基于 MLIR 落地 LLVM 23）：针对「AST 直降 LLVM IR 过早丢失 C++ 高层语义」的结构性短板，LLVM 23 上游正式推进 ClangIR（CIR [[18]](https://clang.llvm.org/docs/ClangIR.html)），在 AST 与 LLVM IR 之间插入保留强类型、虚表、作用域与协程语义的 MLIR 方言层，为下一代生命周期安全分析、协程优化与异构加速打开全新通道。
@@ -156,7 +156,7 @@ Clang 前端内存管理的设计极其干净利落，在 Clang Internals 手册
 ## 6. 排障与调优清单（Runbook）
 
 - [ ] 先跑 `-ftime-trace` 再谈编译加速：对慢编译 TU 运行 `clang++ -ftime-trace -c foo.cpp`，用 `ClangBuildAnalyzer` 汇总全仓耗时占比；只要前端 Sema 超过 50%，应治头文件包含深度、模板实例化与模块化，不要把精力浪费在微调后端优化标志上。
-- [ ] 默认用统一大括号 `{}` 初始化彻底消灭 Most Vexing Parse：同时在 CI 开启 `-Werror=vexing-parse`，堵住 `Widget x(Gadget());` 在局部及非局部作用域里静默变成函数声明的隐患（防 `#9467`/`#18032`）。
+- [ ] 默认用统一大括号 `{}` 初始化消除 Most Vexing Parse：同时在 CI 开启 `-Werror=vexing-parse`，堵住 `Widget x(Gadget());` 在局部及非局部作用域里静默变成函数声明的隐患（防 `#9467`/`#18032`）。
 - [ ] 生产发布构建改用 `-gline-tables-only`（`-g1`），本地开发开 `-gsplit-dwarf`：把 900 MiB 级全量 DWARF 压降至 ~110 MiB（8.2 倍瘦身），既完整保留生产堆栈行号与 `perf` 火焰图符号，又大幅降低链接器峰值内存与磁盘 I/O。
 - [ ] 控制 Unity/Jumbo Build 单 TU 合并粒度防撞 2.0 GiB `SourceLocation` 上限：单批次合并源文件数建议控制在 8–16 个 `.cpp` 以内，避免展开后的预处理总源空间突破 31 位字节偏移上限导致 Clang 中断。
 - [ ] 用 `-Xclang -ast-dump` 与 `-Xclang -ast-dump-filter=FuncName` 精准核查隐式转型：怀疑某行 C++ 代码发生意料之外的隐式构造、临时物化或重载选中偏差时，直接按函数名过滤导出 Clang AST 一目了然。

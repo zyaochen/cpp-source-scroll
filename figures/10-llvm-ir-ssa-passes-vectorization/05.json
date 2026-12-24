@@ -25,7 +25,7 @@
     {
       "id": "o_fp",
       "kind": "recommend",
-      "label": "IEEE 754 严格禁止 (a+b)+c 重排！改用双/四路手工累加器或 #pragma omp simd",
+      "label": "IEEE 754 严格禁止 (a+b)+c 重排，改用双/四路手工累加器或 #pragma omp simd",
       "detail": "切勿全局盲开 -ffast-math（破坏 NaN/Inf），局部用 pragma clang loop vectorize(enable) 更安全",
       "tone": "rose"
     },

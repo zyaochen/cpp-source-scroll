@@ -40,7 +40,7 @@
       "node": "sb",
       "t": 2.0,
       "kind": "dot",
-      "label": "若用 relaxed：ARM64 允许 ready=1 先于 payload 刷出！",
+      "label": "若用 relaxed：ARM64 允许 ready=1 先于 payload 刷出",
       "tone": "rose"
     },
     {
@@ -84,7 +84,7 @@
     {
       "node": "sb",
       "t": 2.2,
-      "text": "x86-64 TSO 硬件天然禁止 Store-Store 与 Load-Load 重排（只允许 Store-Load），掩盖了海量错用 relaxed 的 bug；迁到 ARM64 立刻现形！",
+      "text": "x86-64 TSO 硬件天然禁止 Store-Store 与 Load-Load 重排（只允许 Store-Load），掩盖了海量错用 relaxed 的 bug；迁到 ARM64 立刻现形",
       "side": "bottom",
       "tone": "amber"
     }

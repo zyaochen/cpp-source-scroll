@@ -47,7 +47,7 @@
       "node": "t2",
       "t": 4.8,
       "kind": "dot",
-      "label": "T2 见 T1.epoch(10) > 本地已知(4) 且有写操作 → 实锤 Data Race！",
+      "label": "T2 见 T1.epoch(10) > 本地已知(4) 且有写操作 → 实锤 Data Race",
       "tone": "rose"
     }
   ],
@@ -84,7 +84,7 @@
     {
       "node": "cell",
       "t": 3.2,
-      "text": "TSan 按动态 Happens-Before 判定竞争，几乎零误报；哪怕在 x86-64 上也能抓出在 ARM64 才会崩溃的潜在数据竞争！",
+      "text": "TSan 按动态 Happens-Before 判定竞争，几乎零误报；哪怕在 x86-64 上也能抓出在 ARM64 才会崩溃的潜在数据竞争",
       "side": "bottom",
       "tone": "amber"
     }

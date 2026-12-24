@@ -47,7 +47,7 @@
       "node": "mtx",
       "t": 4.6,
       "kind": "dot",
-      "label": "先 unlock() 再 notify_one()，避免消费者刚醒就撞锁再睡！",
+      "label": "先 unlock() 再 notify_one()，避免消费者刚醒就撞锁再睡",
       "tone": "blue"
     }
   ],

@@ -1,8 +1,8 @@
 # CPP-01｜对象模型、Itanium ABI 与类型系统｜对象布局、虚表、虚拟继承与 Itanium C++ ABI
 
-> **一句话**：C++ 的「零开销抽象」并非魔法，而是编译器在编译期严格依照 Itanium C++ ABI 把字段对齐、`DataSize` 尾部填充复用、空基类优化（EBO / `[[no_unique_address]]`）、虚表指针（`vptr`）、非虚拟 Thunk 调整、虚继承构造虚表（VTT）与 Key Function 符号归属静态翻译成确定性内存偏移与间接跳转的结果；踩中字段乱序、POD 与非 POD 尾部填充边界、跨 ABI 空成员偏移分叉、隐藏可见性丢失虚表符号或 32 位相对虚表负偏移假设，就会在吞吐、RSS、链接或运行期直接引爆隐蔽故障。
+> **一句话**：C++ 的「零开销抽象」并非魔法，而是编译器在编译期严格依照 Itanium C++ ABI 把字段对齐、`DataSize` 尾部填充复用、空基类优化（EBO / `[[no_unique_address]]`）、虚表指针（`vptr`）、非虚拟 Thunk 调整、虚继承构造虚表（VTT）与 Key Function 符号归属静态翻译成确定性内存偏移与间接跳转的结果；踩中字段乱序、POD 与非 POD 尾部填充边界、跨 ABI 空成员偏移分叉、隐藏可见性丢失虚表符号或 32 位相对虚表负偏移假设，就会在吞吐、RSS、链接或运行期直接引发隐蔽故障。
 >
-> 🎯 **适用读者**：熟悉 C++ 类与多态语法，却在高频数据结构内存暴涨、多继承 `this` 偏移错乱、开启 `-fvisibility=hidden` 后报 `undefined reference to vtable`、跨平台使用 `[[no_unique_address]]` 出现静默结构体错位，或评估 `-fexperimental-relative-c++-abi-vtables` 与 LTO 全程序去虚化时，想知道 Clang/LLVM 23.1.8（`8bd1f7f0e7`）与 GCC 16.2.0（`78d4ac73dd`）源码里究竟如何落子布局与发射虚表的系统工程师。
+> 🎯 **适用读者**：熟悉 C++ 类与多态语法，却在高频数据结构内存激增、多继承 `this` 偏移错乱、开启 `-fvisibility=hidden` 后报 `undefined reference to vtable`、跨平台使用 `[[no_unique_address]]` 出现静默结构体错位，或评估 `-fexperimental-relative-c++-abi-vtables` 与 LTO 全程序去虚化时，想知道 Clang/LLVM 23.1.8（`8bd1f7f0e7`）与 GCC 16.2.0（`78d4ac73dd`）源码里究竟如何落子布局与发射虚表的系统工程师。
 
 ## 导读
 
@@ -11,7 +11,7 @@
 本篇作为《C++ 源码长卷》的开篇，直接锚定 Clang/LLVM `llvmorg-23.1.8`（`clang/lib/AST/RecordLayoutBuilder.cpp`、`VTableBuilder.cpp`、`VTTBuilder.cpp`、`clang/lib/CodeGen/ItaniumCXXABI.cpp`）与 GCC `releases/gcc-16.2.0`（`gcc/cp/class.cc`、`gcc/cp/mangle.cc`），按「机制 → 源码 → 演进」三步拆穿对象布局与虚表机制的全部底层细节：
 
 1. 字段对齐、Padding 膨胀与 `DataSize` vs `Size`：为什么 Itanium ABI 敢对非 POD 复用尾部填充，而对 C++03 POD 严禁踩踏。
-2. EBO 与 C++20 `[[no_unique_address]]`：`EmptySubobjectMap` 如何守住「同类型不同对象地址必须相异」的铁律，以及跨 Itanium / MSVC ABI 时的偏移分叉坑。
+2. EBO 与 C++20 `[[no_unique_address]]`：`EmptySubobjectMap` 如何守住「同类型不同对象地址必须相异」的硬约束，以及跨 Itanium / MSVC ABI 时的偏移分叉坑。
 3. 单继承、多继承与菱形虚继承：`vptr` 为何指向虚表 Address Point 而非起点、Non-virtual Thunk 如何用一条 `sub + jmp` 零栈帧回调 `this`、VTT 如何在构造与析构期切换过渡虚表防止踩到未初始化派生类。
 4. Key Function、弱虚表与 32 位 Relative VTables：为什么一个缺少 out-of-line 虚方法锚点的基类会把整仓 `.o` 体积撑爆，而相对虚表又如何把 10,000 个多态类的二进制体积压降 86.8% 并彻底清零 `.data.rel.ro` 启动脏页。
 
@@ -89,7 +89,7 @@ C++ 标准要求任意两个不同的完整对象（以及同一类型的两个�
 
 但在标准库和泛型容器里，无状态策略类（如 `std::allocator<T>`、`std::default_delete<T>`、`std::less<T>`、`std::hash<K>`）无处不在。如果把 `EmptyAlloc` 作为普通成员和 `uint64_t* ptr` 放进一个结构体，1 字节空成员加 7 字节对齐填充会把原本 8 字节的智能指针活活撑成 16 字节（直接翻倍）。
 
-C++98 以来，标准库普遍通过「空基类优化（Empty Base Optimization, EBO）」规避这一开销：让包装类私密继承空策略类（如 libc++ 长期使用的 `__compressed_pair`），基类子对象允许与首个非静态数据成员共享偏移 0，从而让 `Pair<EmptyAlloc, uint64_t*>` 保持精确的 8 B。C++20 进一步引入标准属性 `[[no_unique_address]]` [[22]](https://en.cppreference.com/w/cpp/language/attributes/no_unique_address)，允许数据成员直接享受与空基类同等的零字节重叠及尾部填充复用，彻底告别晦涩的 EBO 模板样板代码（LLVM 23.1.8 的 libc++ 也已大量迁移至 `_LIBCPP_NO_UNIQUE_ADDRESS`）。
+C++98 以来，标准库普遍通过「空基类优化（Empty Base Optimization, EBO）」规避这一开销：让包装类私密继承空策略类（如 libc++ 长期使用的 `__compressed_pair`），基类子对象允许与首个非静态数据成员共享偏移 0，从而让 `Pair<EmptyAlloc, uint64_t*>` 保持精确的 8 B。C++20 进一步引入标准属性 `[[no_unique_address]]` [[22]](https://en.cppreference.com/w/cpp/language/attributes/no_unique_address)，允许数据成员直接享受与空基类同等的零字节重叠及尾部填充复用，告别晦涩的 EBO 模板样板代码（LLVM 23.1.8 的 libc++ 也已大量迁移至 `_LIBCPP_NO_UNIQUE_ADDRESS`）。
 
 然而「零字节重叠」并非无条件放行。如果一个类里包含两个同类型的空基类或空成员（包括经嵌套间接包含），它们绝对不能落在同一偏移处。为此，Clang 在 `RecordLayoutBuilder.cpp` [[2]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/lib/AST/RecordLayoutBuilder.cpp) 中维护了一张 `EmptySubobjectMap` 位图，专门追踪每一个偏移位置上已经安放了哪些空子对象类型：
 
@@ -100,9 +100,9 @@ C++98 以来，标准库普遍通过「空基类优化（Empty Base Optimization
 ![EmptySubobjectMap 守住同类型空子对象地址唯一性，跨 ABI 易在此分叉](assets/01-object-model-vtable-itanium-abi/fig-03.svg)
 *图 01-03：Clang `ItaniumRecordLayoutBuilder` 对普通空成员、EBO 与 `[[no_unique_address]]` 的偏移决策树，以及同类型冲突时的退让机制。*
 
-### 2.2 【公开事故】`[[no_unique_address]]` 的跨 ABI 静默分叉（LLVM `#49358` & `#136685`）
+### 2.2 【公开记录】`[[no_unique_address]]` 的跨 ABI 静默分叉（LLVM `#49358` & `#136685`）
 
-【公开事故】在实际跨平台 C++ 工程中，`[[no_unique_address]]` 曾连续暴露出两类极具杀伤力的 ABI 错位问题：
+【公开记录】在实际跨平台 C++ 工程中，`[[no_unique_address]]` 曾连续暴露出两类极具杀伤力的 ABI 错位问题：
 
 - 第一类是 Windows/MSVC ABI 的历史静默忽略：早在 2021 年（`llvm/llvm-project#49358` [[16]](https://github.com/llvm/llvm-project/issues/49358)），Clang 在 Windows MSVC 目标上尚未对齐 MSVC 的空成员布局规则，而 MSVC 自身为了维持二进制兼容，拒绝让标准语法 `[[no_unique_address]]` 改变结构体尺寸，转而要求开发者改写专有属性 `[[msvc::no_unique_address]]`。如果头文件里只写了标准 `[[no_unique_address]]`，同一份代码在 Linux Itanium ABI 下为 8 B，在 Windows MSVC 下却悄悄变成 16 B，极易导致跨平台网络协议或 FFI 共享内存结构错位。
 - 第二类则更为隐蔽：即便在 2025 年同时标注了 `[[no_unique_address]] [[msvc::no_unique_address]]`，`llvm/llvm-project#136685` [[17]](https://github.com/llvm/llvm-project/issues/136685) 披露了一组极简复现：当 `struct S3 { [[no_unique_address]] [[msvc::no_unique_address]] S1 s1; };` 嵌套了空类型 `S1`，而外层 `ST1` 同时拥有 `S3 s1` 与普通成员 `S1 s2`（或同为 `no_unique_address` 的 `S1 s2`）时，Clang 与 MSVC 编译器对 `S1` 冲突偏移的判定结果竟然不一致。同一份带双属性的头文件分别用 `clang-cl` 和 `cl.exe` 编译后链接，不会报任何编译或链接错误，但在运行期按不同偏移读写字段就会直接内存踩踏。
@@ -236,9 +236,9 @@ Itanium C++ ABI §5.2.3 [[1]](https://itanium-cxx-abi.github.io/cxx-abi/abi.html
 ![Key Function 决定虚表归属哪个目标文件，隐藏可见性极易触发链接失败](assets/01-object-model-vtable-itanium-abi/fig-07.svg)
 *图 01-07：`ASTContext::getCurrentKeyFunction` 在编译期决定虚表发射位置与符号可见性的决策路径。*
 
-### 5.2 【公开事故】`-fvisibility=hidden` 叠加 Key Function 触发的跨 DSO 虚表丢失（LLVM `#74721`）
+### 5.2 【公开记录】`-fvisibility=hidden` 叠加 Key Function 触发的跨 DSO 虚表丢失（LLVM `#74721`）
 
-【公开事故】在实际发布共享库（`.so` / `.dylib`）时，工程团队为了缩减动态符号表并加速符号解析，普遍在编译参数里开启 `-fvisibility=hidden`，再对需要导出的 API 标注 `__attribute__((visibility("default")))`。
+【公开记录】在实际发布共享库（`.so` / `.dylib`）时，工程团队为了缩减动态符号表并加速符号解析，普遍在编译参数里开启 `-fvisibility=hidden`，再对需要导出的 API 标注 `__attribute__((visibility("default")))`。
 
 `llvm/llvm-project#74721` [[18]](https://github.com/llvm/llvm-project/issues/74721) 记录了一个极其典型的真实踩坑现场：开发者在 `liba.h` 里定义了 `Derived : public Base`，其中只有覆写的 Key Function `EXPORT void bsf() override;` 标注了 `visibility("default")`，而 `class Derived` 本身未加 `EXPORT`，`liba.cpp` 实现了 `Derived::bsf()`。按直觉来看，唯一需要的符号明明已经导出了，但外部 `main.cpp` 在构造 `Derived` 并链接 `liba.so` 时，链接器直接报错 `undefined reference to 'vtable for Derived'`。
 
@@ -262,9 +262,9 @@ Itanium C++ ABI §5.2.3 [[1]](https://itanium-cxx-abi.github.io/cxx-abi/abi.html
 ![相对 32 位虚表减少 86.8% 二进制体积并彻底清零 RELRO 脏页](assets/01-object-model-vtable-itanium-abi/fig-08.svg)
 *图 01-08：10,000 个多态类（均 12 虚槽）在经典 64 位 Itanium ABI 与 32 位 Relative VTables 下的二进制体积、`.rela.dyn` 与启动期脏页实算对比。*
 
-### 5.4 【公开事故】Relative VTables 的负偏移步长错读缺陷（LLVM `#241261` & `#235376`）
+### 5.4 【公开记录】Relative VTables 的负偏移步长错读缺陷（LLVM `#241261` & `#235376`）
 
-【公开事故】把虚表槽宽从 64 位腰斩成 32 位，改变了整个代码生成后端对负偏移的隐含假设——这在 2026 年底依然在 Clang 上游暴露了真实的误编译缺陷：
+【公开记录】把虚表槽宽从 64 位腰斩成 32 位，改变了整个代码生成后端对负偏移的隐含假设——这在 2026 年底依然在 Clang 上游暴露了真实的误编译缺陷：
 
 - `llvm/llvm-project#241261`（2026-11-11 [[19]](https://github.com/llvm/llvm-project/issues/241261)）披露：启用 `-fexperimental-relative-c++-abi-vtables` 后，对多态对象执行全局 `::delete p`（按 C++ 标准 `[expr.delete]/7` 需先读 `offset-to-top` 算出完整对象首地址再传给 `operator delete`）时，CodeGen 仍按经典 64 位布局去读 `vptr - 16` 处的 `i64`——但在相对虚表布局里，`offset-to-top` 实际上是位于 `vptr - 8` 的 `i32`。结果 `-O0` 下 `::delete` 拿到垃圾偏移把错误地址传给 `operator delete` 直接破坏堆，而 `-O3` 又因越界加载被优化折叠出完全不同的行为。
 - 几乎同期，`llvm/llvm-project#235376`（2026-10-25 [[23]](https://github.com/llvm/llvm-project/issues/235376)）报告在相对虚表叠加虚拟函数消除（VFE）时，经成员函数指针发起虚调用也会触发误编译。

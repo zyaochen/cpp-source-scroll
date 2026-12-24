@@ -84,7 +84,7 @@
     {
       "node": "alloc",
       "t": 2.6,
-      "text": "如果 free 后立刻把地址复分配给新对象，悬垂指针读到的就是合法新内存（静默数据损坏）；Quarantine 延迟复用让 UAF 无处遁形！",
+      "text": "如果 free 后立刻把地址复分配给新对象，悬垂指针读到的就是合法新内存（静默数据损坏）；Quarantine 延迟复用让 UAF 无处遁形",
       "side": "bottom",
       "tone": "blue"
     }

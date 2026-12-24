@@ -40,7 +40,7 @@
       "badge": "底层库缺陷",
       "tone": "blue",
       "cells": [
-        "LLVM Support 层专门合入针对 glibc pthread_cond_signal 已知缺陷的规避逻辑",
+        "LLVM Support 层提交针对 glibc pthread_cond_signal 已知缺陷的规避补丁 PR",
         "老版 glibc 条件变量在极端销毁/唤醒交错时存在信号丢失或挂起风险",
         "严禁在还有等待线程可能醒来前销毁 cond_var；简单标志优先换 C++20 atomic::wait"
       ]

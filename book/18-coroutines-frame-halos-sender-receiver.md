@@ -13,7 +13,7 @@ C++20 无栈协程（Stackless Coroutines [[1]](https://en.cppreference.com/w/cp
 本篇锚定 LLVM 23.1.8 协程中端源码（`CGCoroutine.cpp`、`CoroSplit.cpp`、`CoroElide.cpp:237,451`）、C++23 `std::generator`（P2502R2）与 C++26 `std::execution`（P2300R10），系统剖析五个核心层面：
 
 1. 百万连接 341.3 倍内存瘦身与 400 倍切换提速：用 `calc/18.py` 算清 OS 线程、有栈 Fiber 与 C++20 无栈协程的真实资源消耗，并逐字段解剖 LLVM Switch-Resumed ABI 协程帧布局（`resume_fn*`、`destroy_fn*`、`promise`、`index` 与跨点存活变量）。
-2. `co_await` 三元协议与对称转移（Symmetric Transfer）：拆解 `await_ready` / `await_suspend` / `await_resume` 协议，揭示为何旧式 `void await_suspend` 连续同步命中会打爆调用栈，而返回 `coroutine_handle<>` 经 Clang `musttail` 尾调用如何将栈深锁死在 O(1)。
+2. `co_await` 三元协议与对称转移（Symmetric Transfer）：拆解 `await_ready` / `await_suspend` / `await_resume` 协议，揭示为何旧式 `void await_suspend` 连续同步命中会耗尽调用栈，而返回 `coroutine_handle<>` 经 Clang `musttail` 尾调用如何将栈深锁死在 O(1)。
 3. LLVM `CoroElide.cpp` HALO（堆分配消除优化）：追踪编译器如何在证明协程生命周期严格嵌套于调用方后，彻底抹除 `operator new`/`delete`，把协程帧直接变成调用者栈上的普通 `alloca`（~1.2 ns）。
 4. 头号悬垂红线（捕获 Lambda 协程 UAF）与四大异步模型对比（回调、有栈 Fiber、C++20 协程、C++26 P2300 `std::execution`）。
 5. 2026 年 12 月 LLVM 23.x 三起真实协程中端与画像缺陷复盘（`#248074`、`#253387`、`#253817`）及工程选型决策树与 Runbook。
@@ -27,7 +27,7 @@ C++20 无栈协程（Stackless Coroutines [[1]](https://en.cppreference.com/w/cp
 【示意】按 `calc/18.py` 量化同一台服务器承载 1,000,000 个同时挂起等待网络 I/O 的异步 RPC 处理器时的真实开销：
 
 - Linux OS 原生线程（每线程 ~64 KiB 已触达用户栈 RSS + 8 KiB 内核栈 ≈ 72 KiB）：100 万线程高达 68.66 GiB 物理内存，且一次内核调度上下文切换耗时 ~1,800 ns，单机几乎不可行。
-- 用户态有栈协程（如 64 KiB 独立 Fiber 栈）：虽然切换降到用户态保存 callee-saved 寄存器（~25 ns），但 100 万条独立栈依然吞掉 61.04 GiB 内存，且始终悬着「某次深层调用栈溢出踩坏相邻页」的达摩克利斯之剑。
+- 用户态有栈协程（如 64 KiB 独立 Fiber 栈）：虽然切换降到用户态保存 callee-saved 寄存器（~25 ns），但 100 万条独立栈依然吞掉 61.04 GiB 内存，且始终悬着「某次深层调用栈溢出踩坏相邻页」的潜在风险。
 - C++20 无栈协程（典型异步 RPC 处理器跨 `co_await` 存活变量 + 帧头 ≈ 192 B）：100 万并发协程帧合计仅占 0.18 GiB（约 183 MiB）——较 64 KiB 有栈协程瘦身 341.3 倍，一次 `handle.resume()` 实质上就是一次 8 B 函数指针间接调用，仅耗时 ~4.5 ns（比 OS 线程切换快 400 倍）。
 
 ![100 万并发连接的内存悬崖：OS 线程（68.7 GiB）、有栈协程（61.0 GiB）vs C++20 无栈协程（0.18 GiB）](assets/18-coroutines-frame-halos-sender-receiver/fig-01.svg)
@@ -60,7 +60,7 @@ C++20 无栈协程（Stackless Coroutines [[1]](https://en.cppreference.com/w/cp
 2. `await_suspend(std::coroutine_handle<> self)`：在结果未就绪时被调用，当前协程状态已安全落盘进协程帧，可放心地把 `self` 句柄注册给 `epoll`/`io_uring` 或交给下一个协程。
 3. `await_resume()`：协程恢复时调用，取回结果值或重新抛出异步阶段捕获的异常。
 
-这里藏着 C++20 协程设计中最关键的一项演进——对称转移（Symmetric Transfer，详见 Lewis Baker 经典剖析 [[5]](https://lewissbaker.github.io/2020/05/11/understanding_symmetric_transfer)）。在早期 TS 草案中，`await_suspend` 返回 `void` 或 `bool`：当子协程 A 完成并在 `final_suspend` 里想唤醒正在等它的父协程 B 时，只能手写 `continuation.resume();`。倘若一条异步循环连续 10 万次同步命中本地缓存，A 调 B、B 调 A、A 再调 B……调用栈会像递归函数一样一层层疯长，几万次后当场栈溢出（Stack Overflow）崩溃。
+这里藏着 C++20 协程设计中最关键的一项演进——对称转移（Symmetric Transfer，详见 Lewis Baker 经典剖析 [[5]](https://lewissbaker.github.io/2020/05/11/understanding_symmetric_transfer)）。在早期 TS 草案中，`await_suspend` 返回 `void` 或 `bool`：当子协程 A 完成并在 `final_suspend` 里想唤醒正在等它的父协程 B 时，只能手写 `continuation.resume();`。倘若一条异步循环连续 10 万次同步命中本地缓存，A 调 B、B 调 A、A 再调 B……调用栈会像递归函数一样一层层持续膨胀，几万次后当场栈溢出（Stack Overflow）崩溃。
 
 C++20 正式允许 `await_suspend` 返回另一个 `std::coroutine_handle<>`（无目标时返回 `std::noop_coroutine()`）。Clang 将这一返回动作直接降级为带 `musttail` 标记的 LLVM 尾调用指令（汇编层编译为单条无栈帧增长的 `jmp [rax]`），在彻底弹掉当前 `resume` 栈帧的同时一步切入目标协程 `B.resume_fn()`，把任意深度的同步/异步链式切换栈深永久锁死在 O(1)。需额外留意的是，`-O0` 调试模式下部分旧版本编译器未能强制尾调用优化，因此在跑百万级链式切换测试时应开启 `-O1` 及以上验证 `musttail` 生效。
 
@@ -107,7 +107,7 @@ Task<int> spawn_good(int id) {
 
 ### 3.2 四大异步并发范式对比与 C++26 P2300 `std::execution`
 
-C++20 发布后最大的社区槽点是「标准只给了低层协程组装积木，连一个开箱即用的 `std::task<T>` 都没给」。此后标准委员会分两步彻底补齐了高层生态：C++23 率先推出了零样板同步惰性生成器 `std::generator<T>`（P2502R2 [[7]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2022/p2502r2.pdf) [[14]](https://en.cppreference.com/w/cpp/coroutine/generator)），无缝对接 `<ranges>`；而真正重塑未来十年 C++ 异步与异构计算版图的，则是 C++26 正式入标的 `std::execution`（P2300R10 Sender/Receiver [[8]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2024/p2300r10.html)）：
+C++20 发布后最大的社区槽点是「标准只给了低层协程组装积木，连一个开箱即用的 `std::task<T>` 都没给」。此后标准委员会分两步彻底补齐了高层生态：C++23 率先推出了零样板同步惰性生成器 `std::generator<T>`（P2502R2 [[7]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2022/p2502r2.pdf) [[14]](https://en.cppreference.com/w/cpp/coroutine/generator)），无缝对接 `<ranges>`；而真正改变未来十年 C++ 异步与异构计算版图的，则是 C++26 正式入标的 `std::execution`（P2300R10 Sender/Receiver [[8]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2024/p2300r10.html)）：
 
 - 编译期静态组合、绝对零堆分配：通过 `schedule(sched) | then(f) | let_value(g) | when_all(...)` 拼装出的整条异步任务图，在 `connect(sender, receiver)` 时于编译期计算出一个确定的单一 `operation_state` 聚合体，整条链路可以做到 0 次动态 `malloc`、0 次虚函数调用。
 - 原生结构化并发与取消传播：任何子任务失败或外部触发 `stop_token` 取消，整个父作用域 `when_all` / `async_scope` 自动按结构化树向上下游安全收敛，绝不留下游离后台僵尸任务。
@@ -118,7 +118,7 @@ C++20 发布后最大的社区槽点是「标准只给了低层协程组装积�
 在将 C++20 无栈协程大规模铺向生产之前，还有三项实战工程边界必须提前布防：
 
 1. 异常跨挂起点传播与 `unhandled_exception()`：当协程体内抛出未捕获异常时，编译器生成的包裹 `try/catch` 块会自动拦截并调用 `promise.unhandled_exception()`，通常在内部通过 `std::current_exception()` 把异常存入 `std::exception_ptr` 成员，随后经 `final_suspend` 唤醒父协程并在父协程的 `await_resume()` 里调用 `std::rethrow_exception()`。如 [CPP-14](./14-exceptions-zero-cost-unwind-dwarf.md) 所述，高频超时或连接断开错误切勿走协程异常传播，应让 `Task<std::expected<T, Error>>` 直接以值语义返回错误，将异常仅留给极罕见的致命故障。
-2. 异步取消与 `stop_token` 穿透：C++20 协程不会像旧式线程中断那样强行在任意字节处撕裂执行；安全取消必须依靠协作式 `std::stop_token`（或框架内置取消令牌）逐层穿透到底层 `epoll`/`io_uring` 挂起点，及时撤销内核监听句柄、恢复协程沿正常 RAII 路径析构局部变量并平稳收敛，绝不能在协程仍挂在内核回调队列里时强行调用 `handle.destroy()`，否则 I/O 完成回调唤醒已销毁句柄会立刻引发灾难性 UAF。
+2. 异步取消与 `stop_token` 穿透：C++20 协程不会像旧式线程中断那样强行在任意字节处撕裂执行；安全取消必须依靠协作式 `std::stop_token`（或框架内置取消令牌）逐层穿透到底层 `epoll`/`io_uring` 挂起点，及时撤销内核监听句柄、恢复协程沿正常 RAII 路径析构局部变量并平稳收敛，绝不能在协程仍挂在内核回调队列里时强行调用 `handle.destroy()`，否则 I/O 完成回调唤醒已销毁句柄会立刻引发严重 UAF。
 3. 异步调用栈调试（Async Stack Traces）：由于无栈协程恢复时每次都是从事件循环顶层直接调用 `resume_fn()`，GDB/LLDB 里敲 `bt` 往往只能看到当前这一层协程函数和底层的 `epoll_wait`，丢失了「究竟是哪个父协程一路 `co_await` 调到这里」的完整异步血缘链。现代生产框架（如 Folly.coro）会在每个 `promise_type` 里串联一条极轻量的 `AsyncStackFrame` 双向链表指针（仅 16–24 B），配合 LLDB Python 扩展脚本即可在 coredump 离线排查时完整还原出跨 20 层异步 RPC 的逻辑调用栈；同时开启编译器 `-fno-omit-frame-pointer` 并记录每一层挂起时的协程创建源位置（`std::source_location::current()`），能让异步恢复节点与底层 `io_uring` 回调栈帧清晰衔接，极大缩短线上超时与资源泄漏故障的定界耗时。
 
 ![C++ 异步并发四大模型对照：回调地狱、有栈协程、C++20 无栈协程与 C++26 std::execution](assets/18-coroutines-frame-halos-sender-receiver/fig-05.svg)
@@ -126,13 +126,13 @@ C++20 发布后最大的社区槽点是「标准只给了低层协程组装积�
 
 ---
 
-## 4. 【公开事故】LLVM 23.x 协程中端与画像的三起真实上游缺陷复盘
+## 4. 【公开记录】LLVM 23.x 协程中端与画像的三起真实上游缺陷复盘
 
-【公开事故】协程把普通函数撕成多段状态机再交给中端优化器，是编译器里交互最复杂的模块之一。仅在 2026 年 12 月，LLVM 23.x 上游就连续披露并修复了三起极有代表性的协程缺陷：
+【公开记录】协程把普通函数撕成多段状态机再交给中端优化器，是编译器里交互最复杂的模块之一。仅在 2026 年 12 月，LLVM 23.x 上游就连续披露并追踪了三起具有代表性的协程缺陷：
 
 1. 内联汇编 `callbr` 输出跨 `co_await` 引发 `CoroSplit` 崩溃（`llvm/llvm-project#248074`，2026-12-02 [[9]](https://github.com/llvm/llvm-project/issues/248074)）：当协程内部调用的一个被内联辅助函数包含 `asm goto`（LLVM IR `callbr`）且其输出值跨越 `co_await` 挂起点存活时，`coro::getSpillInsertionPt` 在寻找将值写入协程帧的安全插入点时未能正确处理 `callbr` 终结指令边，直接引发编译器崩溃。
 2. 复杂协程状态机优化误编译（`llvm/llvm-project#253387`，2026-12-16 [[10]](https://github.com/llvm/llvm-project/issues/253387)）：在开启中端优化编译复杂 C++20 协程状态机时，跨挂起点局部变量与内存槽位的别名/生命周期在 `CoroSplit` 拆分边界产生失配（相关重物化修复另见 `#247047` [[16]](https://github.com/llvm/llvm-project/issues/247047)），导致运行期行为偏离源码语义。
-3. SamplePGO / AutoFDO 画像与 C++20 协程拆分函数映射失准（`llvm/llvm-project#253817`，2026-12-17 [[11]](https://github.com/llvm/llvm-project/issues/253817)）：开启线上 LBR 采样的 SampleProfile 优化时，因协程在 `CoroSplit` 后分裂出 `ramp`/`resume`/`destroy` 多份克隆体，旧版采样匹配逻辑未能准确把线上样本回填给拆分后的恢复函数，直接浪费了 AutoFDO 收益；上游于 2026 年 12 月专项补齐了协程样本画像对齐。
+3. SamplePGO / AutoFDO 画像与 C++20 协程拆分函数映射失准（`llvm/llvm-project#253817`，2026-12-17 [[11]](https://github.com/llvm/llvm-project/issues/253817)）：开启线上 LBR 采样的 SampleProfile 优化时，因协程在 `CoroSplit` 后分裂出 `ramp`/`resume`/`destroy` 多份克隆体，旧版采样匹配逻辑未能准确把线上样本回填给拆分后的恢复函数，直接影响了 AutoFDO 收益；上游于 2026 年 12 月立项追踪协程样本画像对齐改进（仍处于推进中）。
 
 ![LLVM 23.x 协程降级、内联汇编与画像优化的三起真实上游缺陷复盘（2026-11/12）](assets/18-coroutines-frame-halos-sender-receiver/fig-07.svg)
 *图 18-07：LLVM `#248074`、`#253387` 与 `#253817` 三起 2026 年 12 月协程中端与画像缺陷复盘。*
@@ -149,7 +149,7 @@ C++20 发布后最大的社区槽点是「标准只给了低层协程组装积�
 C++ 异步并发二十年走过了一条从「底层机制先行」到「高层结构化标准统一」的清晰主线：
 
 1. 2005–2016（回调与有栈 Fiber 双雄）：`epoll`/Asio 回调与用户态 Fiber 率先破解 C10K，但分别受困于控制流撕裂与 61 GiB 栈内存墙。
-2. 2020（C++20 无栈协程语言内核落地）：`co_await` + `CoroSplit`/HALO 把百万连接压至 180 MiB，确立无栈协程底层 ABI 霸主地位。
+2. 2020（C++20 无栈协程语言内核落地）：`co_await` + `CoroSplit`/HALO 把百万连接压至 180 MiB，确立无栈协程底层 ABI 主流地位。
 3. 2023（C++23 `std::generator` 首发）：首个标准库协程类型落地，验证与范围适配器零开销协同。
 4. 2026（C++26 P2300 `std::execution` 集大成）：Sender/Receiver 零堆静态任务图、结构化取消与 CPU/GPU 异构统一调度正式入标，与 C++20 协程合流成完整的现代 C++ 异步大厦。
 
@@ -167,9 +167,9 @@ C++ 异步并发二十年走过了一条从「底层机制先行」到「高层�
 - [ ] 警惕协程体内跨 `co_await` 缓存 `thread_local` 变量指针或引用：恢复后切换物理线程会让你静默读写到旧线程的 TLS 槽位引发隐蔽数据竞争；如需在协程里读 TLS，禁止将其缓存在跨挂起点的局部变量中（或给辅助函数加 `[[gnu::noinline]]` 避免 LLVM 跨点 CSE 合并 TLS 地址）。
 - [ ] 缩减协程帧体积以进一步压榨百万连接内存与缓存局部性：用局部 `{ ... }` 块作用域及时销毁不需要跨越 `co_await` 的大临时对象（如 4 KiB 解析缓冲），防止 `CoroSplit` 误判其跨挂起点存活而塞进堆帧。
 - [ ] 对高频短生命周期协程（如解析器内部小任务）用 `promise_type::operator new` 接入 PMR / 线程本地 Slab 池，或通过同 TU 定义 + ThinLTO 解锁 LLVM `CoroElide` HALO 堆分配消除，并用 `clang++ -O2 -S -emit-llvm` 核验 `@_Znwm` 堆分配已消失。
-- [ ] 生产异步服务切勿从零手搓完整协程运行时与调度器：优先选用经过大规模验证的成熟库（Boost.Asio C++20 协程、Folly.coro、Seastar、NVIDIA `stdexec`），并严格执行结构化并发（如 `async_scope`）保证服务优雅停机时 0 孤儿协程泄漏。
+- [ ] 生产异步服务切勿从零手写完整协程运行时与调度器：优先选用经过大规模验证的成熟库（Boost.Asio C++20 协程、Folly.coro、Seastar、NVIDIA `stdexec`），并严格执行结构化并发（如 `async_scope`）保证服务优雅停机时 0 孤儿协程泄漏。
 - [ ] 协程重度工程在 CI 强制叠加 ASan + UBSan 跑异步取消与超时边界测试，并避免把含 `asm goto`（`callbr`）的内联底层汇编代码直接混入协程体（防 `#248074`）。
-- [ ] 开启线上 AutoFDO/SamplePGO 优化重度协程服务前，确认工具链已包含 LLVM 23.1.8+ 协程样本映射修复（`#253817`），并用真实压测对拍验证 P99 与吞吐正向收益后再全量放开。
+- [ ] 开启线上 AutoFDO/SamplePGO 优化重度协程服务前，确认目标工具链已包含上游围绕 `#253817` 追踪的协程样本映射修复，并用真实压测对拍验证 P99 与吞吐正向收益后再全量放开。
 
 ---
 
@@ -195,7 +195,7 @@ C++ 异步并发二十年走过了一条从「底层机制先行」到「高层�
 
 [10] LLVM Issue `#253387` — `Miscompile with coroutines` (2026). [https://github.com/llvm/llvm-project/issues/253387](https://github.com/llvm/llvm-project/issues/253387)
 
-[11] LLVM PR `#253817` — `[SampleProfile][coro] Use sample profiles correctly for C++ coroutines` (2026). [https://github.com/llvm/llvm-project/issues/253817](https://github.com/llvm/llvm-project/issues/253817)
+[11] LLVM Issue `#253817` — `[SampleProfile][coro] Use sample profiles correctly for C++ coroutines` (2026, open). [https://github.com/llvm/llvm-project/issues/253817](https://github.com/llvm/llvm-project/issues/253817)
 
 [12] C++ Core Guidelines — CP.51: Do Not Use Capturing Lambdas That Are Coroutines. [https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#cp51-do-not-use-capturing-lambdas-that-are-coroutines](https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines#cp51-do-not-use-capturing-lambdas-that-are-coroutines)
 

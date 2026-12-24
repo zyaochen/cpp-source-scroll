@@ -65,8 +65,8 @@
 <text x="536.7" y="405.0" font-size="12.2" fill="#2B2D42">模块前导词法扫描与懒反序列化在异常边界</text>
 <text x="536.7" y="423.0" font-size="12.2" fill="#2B2D42">遗漏诊断/触达</text>
 <path d="M 828.7 390.2 C 829.2 423.0, 828.9 457.0, 828.0 489.6" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
-<text x="838.3" y="405.0" font-size="12.2" fill="#2B2D42">CI 开启 -Werror 并紧跟 LLVM 23.1.x 维护</text>
-<text x="838.3" y="423.0" font-size="12.2" fill="#2B2D42">小版本（含 #254032）</text>
+<text x="838.3" y="405.0" font-size="12.2" fill="#2B2D42">CI 开启 -Werror 并跟进 #254032 等 23.x</text>
+<text x="838.3" y="423.0" font-size="12.2" fill="#2B2D42">析构修复回溯</text>
 <rect x="34.0" y="508.0" width="1092.0" height="34.5" rx="8.0" fill="#F7F3E8" fill-opacity="0.9"/><path d="M 41.6 507.8 Q 579.1 508.8, 1117.7 507.5 Q 1126.0 507.8, 1126.6 515.5 Q 1125.7 524.1, 1126.6 534.5 Q 1126.6 542.1, 1117.9 541.9 Q 581.1 541.7, 42.3 542.3 Q 34.1 542.7, 33.5 534.7 Q 33.0 525.4, 33.8 516.6 Q 34.5 508.2, 41.5 508.4" fill="none" stroke="#C7BEAA" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 41.6 507.4 Q 578.7 508.7, 1118.2 508.7 Q 1126.5 508.4, 1126.7 516.3 Q 1127.4 527.0, 1125.2 534.0 Q 1125.1 542.5, 1117.5 541.9 Q 579.3 541.6, 42.3 543.0 Q 33.9 542.2, 33.7 534.1 Q 34.6 523.5, 33.5 515.2 Q 34.2 508.4, 41.9 508.5" fill="none" stroke="#C7BEAA" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
 <text x="46.0" y="528.0" font-size="12.5" fill="#5C6378">注：来源：llvm/llvm-project#231589、#243801、#245098、#254032</text>
 </svg>

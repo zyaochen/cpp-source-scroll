@@ -2,7 +2,7 @@
 
 > **一句话**：同样一行 C++ 标准容器代码，在 LLVM 23.1.8 libc++ 与 GCC 16.2.0 libstdc++ 下的内存布局与分配行为可能差出数倍：`std::string` 的短字符串优化（SSO）在 libc++ 占 24 B 且能塞 22 个字符，在 libstdc++ 占 32 B 却只塞 15 个字符并自带自引用指针；`std::vector` 2.0 倍扩容为何数学上永远无法复用历史释放块；`std::deque` 在 libstdc++ 被历史 ABI 锁死在 512 B 小块（比 libc++ 4096 B 多 8 倍分配）；而 C++23 `std::flat_map` 用双连续 `vector` 替代红黑树节点，直接把 100 万条键值内存从 61.0 MiB 压到 15.3 MiB。
 >
-> 🎯 **适用读者**：熟悉 STL 容器 API，却在切工具链（GCC ↔ Clang）后遇到短串内存暴涨 2.67 倍、在大队列里用 `std::deque` 出现严重堆碎片、因不理解 `vector` 扩容失效而踩中隐蔽 UAF，或准备把热点 `std::map` 迁移到 C++23 `std::flat_map` 的高性能 C++ 工程师。
+> 🎯 **适用读者**：熟悉 STL 容器 API，却在切工具链（GCC ↔ Clang）后遇到短串内存激增 2.67 倍、在大队列里用 `std::deque` 出现严重堆碎片、因不理解 `vector` 扩容失效而踩中隐蔽 UAF，或准备把热点 `std::map` 迁移到 C++23 `std::flat_map` 的高性能 C++ 工程师。
 
 ## 导读
 
@@ -45,7 +45,7 @@ struct __short {
 };
 ```
 
-这套布局堪称艺术品：
+这套布局属于艺术品：
 
 - 无论是短串还是长串，标志位 `__is_long_` 都对齐在第 23 字节的最高位（大端架构则反向翻转到第 0 字节低位，并用 `__endian_factor` 移位确保偶数容量对齐）。
 - 短串时前 23 字节全是字符缓冲（22 个有效字节 + 1 字节末尾 `\0`），第 23 字节低 7 位存长度；更妙的是当长度为 22 时，`__data_[22]` 存 `\0`，甚至不需要借用长度字节充当终止符。
@@ -116,7 +116,7 @@ vector<_Tp, _Allocator>::__recommend(size_type __new_size) const {
 
 - 2.0x 倍增（libc++ / libstdc++）：仅触发 21 次堆分配，累计搬迁元素 1,048,575 次（均摊 1.05 次/元素），终容量 1,048,576，但永不复用前序块。
 - 1.5x 渐进（MSVC / fbvector）：触发 35 次堆分配，累计搬迁元素 2,099,753 次（搬迁数接近翻倍），但前序释放块可合并复用。
-- 预先 `reserve(1'000'000)`：1 次分配、0 次搬迁、0 碎片——工程上只要能预估上界，`reserve()` 永远碾压任何扩容因子争论。
+- 预先 `reserve(1'000'000)`：1 次分配、0 次搬迁、0 碎片——工程上只要能预估上界，`reserve()` 永远显著高于任何扩容因子争论。
 
 ![std::vector 扩容因子 2.0x 与 1.5x 的黄金比例博弈（phi = 1.618）](assets/04-string-sso-vector-deque-containers/fig-03.svg)
 *图 04-03：从 0 增长至 100 万元素时，2.0x 倍增、1.5x 渐进与预先 `reserve()` 在分配次数、搬迁总量与历史块复用性上的实算对比。*
@@ -204,23 +204,23 @@ SoA 的威力在二分查找时一览无余：整个 `std::lower_bound` 检索�
 ![C++23 std::flat_map 用双连续 vector 取代红黑树节点，内存直降 4.0 倍](assets/04-string-sso-vector-deque-containers/fig-06.svg)
 *图 04-06：100 万条 `<uint64_t, uint64_t>` 条目在红黑树 `std::map`（61.0 MiB）与 C++23 `std::flat_map` SoA 双连续数组（15.3 MiB）中的布局与缓存效益对比。*
 
-当然，`std::flat_map` 绝非万能银弹：它的单次随机插入与删除必须平移后续元素，复杂度为 O(N) 且会让全部迭代器与引用失效。因此它的黄金使用姿势是批量构造——先把海量数据收集进两个 `vector` 一次性排好序去重，再通过 `std::flat_map(std::sorted_unique, std::move(ks), std::move(vs))` 以 O(1) 零拷贝接管，服务于读多写少或定期整表替换的查询表。
+当然，`std::flat_map` 绝非万能通用解法：它的单次随机插入与删除必须平移后续元素，复杂度为 O(N) 且会让全部迭代器与引用失效。因此它的黄金使用姿势是批量构造——先把海量数据收集进两个 `vector` 一次性排好序去重，再通过 `std::flat_map(std::sorted_unique, std::move(ks), std::move(vs))` 以 O(1) 零拷贝接管，服务于读多写少或定期整表替换的查询表。
 
 ![核心顺序与有序容器选型树：按读写比例、引用稳定性与元素尺寸精准落位](assets/04-string-sso-vector-deque-containers/fig-07.svg)
 *图 04-07：`vector`、`deque`、`flat_map` 与 `map`/B-Tree 的三层工程选型决策树。*
 
 ---
 
-## 5. 【公开事故】三大容器真实上游缺陷复盘（LLVM `#246508`、`#214118`、`#148223`）
+## 5. 【公开记录】三大容器真实上游缺陷复盘（LLVM `#246508`、`#214118`、`#148223`）
 
-【公开事故】即便是最成熟的标准库容器，在 2025–2026 年的 LLVM/libc++ 上游也持续暴露出极具启发性的真实边界问题：
+【公开记录】即便是最成熟的标准库容器，在 2025–2026 年的 LLVM/libc++ 上游也持续暴露出极具启发性的真实边界问题：
 
-1. `basic_string::__grow_by` 触发隐式转换 Sanitizer 告警（`llvm/llvm-project#246508` [[13]](https://github.com/llvm/llvm-project/issues/246508) & 修复 `#246961` [[14]](https://github.com/llvm/llvm-project/issues/246961)，2026-11）：开发者在开启 `-fsanitize=implicit-conversion`（UBSan 子项）运行标准 `std::string` 扩容路径时，libc++ 内部 `__grow_by` 的容量增长算术存在窄化/有符号隐式转换，直接触发运行时 Sanitizer 报错中断。这提醒我们开启激进 Sanitizer 时须区分业务告警与标准库版本修复基线（已在 `#246961` 修复）。
-2. `flat_map` / `flat_set` 去重阶段的隐性双倍比较开销（`llvm/llvm-project#214118`，2026-08-05 [[15]](https://github.com/llvm/llvm-project/issues/214118)）：从乱序或含重复键的区间批量构造 `std::flat_map` 时，libc++ 早期实现在排序后的去重阶段对相邻元素重复调用了两次比较器——对于 `std::string` 或复杂复合键，这平白增加了大量无意义的比较 CPU 开销。上游随后优化为单次比较；而工程侧更应牢记：如果输入已经确定有序且唯一，构造时务必显式传入标签 `std::sorted_unique`，直接跳过排序与去重双阶段。
+1. `basic_string::__grow_by` 触发隐式转换 Sanitizer 告警（`llvm/llvm-project#246508` [[13]](https://github.com/llvm/llvm-project/issues/246508) & 修复 `#246961` [[14]](https://github.com/llvm/llvm-project/issues/246961)，2026-11）：开发者在开启 `-fsanitize=implicit-conversion`（UBSan 子项）运行标准 `std::string` 扩容路径时，libc++ 内部 `__grow_by` 的容量增长算术存在窄化/有符号隐式转换，直接触发运行时 Sanitizer 报错中断。这提醒我们开启激进 Sanitizer 时须区分业务告警与标准库版本修复基线（上游已提交修复 PR `#246961`，处于评审阶段）。
+2. `flat_map` / `flat_set` 去重阶段的隐性双倍比较开销（`llvm/llvm-project#214118`，2026-08-05 [[15]](https://github.com/llvm/llvm-project/issues/214118)）：从乱序或含重复键的区间批量构造 `std::flat_map` 时，libc++ 早期实现在排序后的去重阶段对相邻元素重复调用了两次比较器——对于 `std::string` 或复杂复合键，这平白增加了大量无意义的比较 CPU 开销。上游已提交优化 PR `#214118` 将去重收敛为单次比较（评审中）；而工程侧更应牢记：如果输入已经确定有序且唯一，构造时务必显式传入标签 `std::sorted_unique`，直接跳过排序与去重双阶段。
 3. `flat_map` 透明比较器在字符串字面量下失效（LWG4239 / `llvm/llvm-project#148223`，2025-07-11 [[16]](https://github.com/llvm/llvm-project/issues/148223)）：开发者声明 `std::flat_map<std::string, int, std::less<>>` 期望通过 C++14 透明比较器免去 `m.find("foo")` 构造临时 `std::string` 的堆分配开销；然而受标准规范与约束交互影响，传入字符串字面量（`const char[4]`）时透明查找意外退化或受阻（对应标准库缺陷报告 LWG4239）。工程防护极简：统一传入 `std::string_view`（例如 `"foo"sv`）进行异构查找，既完全规避数组退化陷阱，又锁死零堆分配。
 
 ![三大高频容器边界缺陷复盘：隐式截断、双倍比较与透明比较器失效](assets/04-string-sso-vector-deque-containers/fig-08.svg)
-*图 04-08：LLVM 23.x 上游关于 `basic_string` 与 `flat_map` 的三起真实缺陷触发条件、根因与工程防线对照。*
+*图 04-08：LLVM 23.x 上游关于 `basic_string` 与 `flat_map` 的三起真实缺陷触发条件、根因与工程对策对照。*
 
 ---
 
@@ -231,7 +231,7 @@ SoA 的威力在二分查找时一览无余：整个 `std::lower_bound` 检索�
 1. C++98/03：确立了经典的 STL 序列与红黑树节点容器体系；出于当时内存极度昂贵的背景，早期标准库引入了 COW 字符串与 512 B 小块 `deque`，未曾预料多核一致性与 ABI 固化会成为几十年的历史重担。
 2. C++11/14：正式废除 COW 字符串逼迫标准库全面转向 SSO，同时引入移动语义与 `is_transparent` 异构查找，扫清容器搬迁与查找临时对象的两大性能绊脚石。
 3. C++17/20：`std::string_view` 与 `std::span` 开启零拷贝视图时代，`constexpr std::vector`/`std::string` 打通编译期动态容器计算。
-4. C++23/26：`std::flat_map`/`std::flat_set` 用双连续 SoA 容器向红黑树发起正面替代；`append_range` 简化批量插入；C++26 正在推进的栈上定容 `std::inplace_vector` [[17]](https://en.cppreference.com/w/cpp/container/flat_map) 则把小规模动态数组彻底从堆上解放回栈帧。
+4. C++23/26：`std::flat_map`/`std::flat_set` 用双连续 SoA 容器向红黑树发起正面替代；`append_range` 简化批量插入；C++26 正在推进的栈上定容 `std::inplace_vector` [[17]](https://en.cppreference.com/w/cpp/container/flat_map) 则把小规模动态数组放回栈帧。
 
 ![C++ 标准容器三十年演进：从指针追逐节点到 SSO 与缓存友好连续容器](assets/04-string-sso-vector-deque-containers/fig-09.svg)
 *图 04-09：1998 至 2026 年 C++ 核心容器向缓存局部性与零分配演进的四代路线图。*
@@ -243,9 +243,9 @@ SoA 的威力在二分查找时一览无余：整个 `std::lower_bound` 检索�
 - [ ] 核对生产标准库 SSO 阈值并避开 16–22 字节堆分配悬崖：在 libstdc++ 服务中监控短标签/键名长度分布，若大量热串集中在 16–22 字节，可评估切用 libc++、自定义 24/32 B 短串类型或以 `std::string_view` 指向统一字符串池（Arena）消除千万级小堆分配。
 - [ ] 所有已知上界的 `std::vector` 必须提前 `reserve(n)`：通过 `perf` 或 Heap Profiler 扫描热路径上反复触发 `vector::_M_realloc_insert` / `__push_back_slow_path` 的调用栈，加上 `reserve()` 把 21–35 次扩容与百万级搬迁归零。
 - [ ] 严禁保留可能扩容 `vector` 内部元素的指针/引用：需要长期索引 `vector` 元素时改存整数下标（`size_t` / `uint32_t`），既免疫扩容失效，又在 64 位平台上省下一半索引内存；如必须存指针则确保提前 `reserve` 封顶或改用稳定地址容器。
-- [ ] 用 `std::vector<uint8_t>` 替代 `std::vector<bool>`：在需要连续内存指针 `.data()` 或多线程按元素分片并发写入布尔标志数组时，彻底避开 `vector<bool>` 的位代理对象与伪共享写竞态。
+- [ ] 用 `std::vector<uint8_t>` 替代 `std::vector<bool>`：在需要连续内存指针 `.data()` 或多线程按元素分片并发写入布尔标志数组时，避开 `vector<bool>` 的位代理对象与伪共享写竞态。
 - [ ] 审计 libstdc++ 下的 `std::deque` / `std::queue` 大对象场景：对所有 `sizeof(T) >= 128 B` 的高吞吐队列，核查是否跑在 libstdc++ 的 512 B 小块下（`sizeof(T) >= 512 B` 时每元素一次 `malloc`）；改存 `unique_ptr<T>` 或换用定长环形缓冲区（Ring Buffer）消除碎片。
-- [ ] 读多写少的 `std::map` 迁移至 C++23 `std::flat_map`：对路由表、配置字典、符号索引等批量建表场景，按「收集至 `vector` → `sort` + `unique` → 传 `std::sorted_unique` 构造 `flat_map`」三步改造，收割 4 倍内存压缩与高缓存命中红利（规避 `#214118` 冗余比较）。
+- [ ] 读多写少的 `std::map` 迁移至 C++23 `std::flat_map`：对路由表、配置字典、符号索引等批量建表场景，按「收集至 `vector` → `sort` + `unique` → 传 `std::sorted_unique` 构造 `flat_map`」三步改造，获得 4 倍内存压缩与缓存局部性收益（规避 `#214118` 冗余比较）。
 - [ ] 有序/哈希查找一律配 `std::less<>` + `std::string_view`：在 `flat_map` / `map` 中用 `m.find("key"sv)` 显式传递 `string_view` 而非裸字面量，防止退化构造临时 `std::string` 并绕开 LWG4239（`#148223`）约束坑。
 - [ ] 警惕 `std::string_view` 悬空生命周期：切勿让函数返回指向局部 `std::string` 或临时拼接结果的 `std::string_view`，也不应把 `string_view` 当作长生命周期结构体成员持有外部随时可能重分配的字符串内存；配合 Clang `-Wdangling-gsl` 自动拦截。
 - [ ] 用 `shrink_to_fit()` / swap 惯用法释放高水位内存：`vector::clear()` 与 `string::clear()` 只将 `size` 归零而不归还 `capacity`，处理突发大请求后若容器常驻会话或线程本地缓存，需在超过高水位阈值时主动 `shrink_to_fit()` 或重建空容器。
@@ -281,9 +281,9 @@ SoA 的威力在二分查找时一览无余：整个 `std::lower_bound` 检索�
 
 [13] LLVM Issue `#246508` — `[libc++] basic_string growth trips -fsanitize=implicit-conversion` (2026). [https://github.com/llvm/llvm-project/issues/246508](https://github.com/llvm/llvm-project/issues/246508)
 
-[14] LLVM PR `#246961` — `[libc++] Fix implicit-conversion sanitizer warning in basic_string::__grow_by` (2026). [https://github.com/llvm/llvm-project/issues/246961](https://github.com/llvm/llvm-project/issues/246961)
+[14] LLVM PR `#246961` — `[libc++] Fix implicit-conversion sanitizer warning in basic_string::__grow_by` (2026, open). [https://github.com/llvm/llvm-project/issues/246961](https://github.com/llvm/llvm-project/issues/246961)
 
-[15] LLVM PR `#214118` — `[libc++] Avoid double comparisons when uniquing flat_set/flat_map` (2026). [https://github.com/llvm/llvm-project/issues/214118](https://github.com/llvm/llvm-project/issues/214118)
+[15] LLVM PR `#214118` — `[libc++] Avoid double comparisons when uniquing flat_set/flat_map` (2026, open). [https://github.com/llvm/llvm-project/issues/214118](https://github.com/llvm/llvm-project/issues/214118)
 
 [16] LLVM Issue `#148223` — `LWG4239: flat_map's transparent comparator no longer works for string literals` (2025). [https://github.com/llvm/llvm-project/issues/148223](https://github.com/llvm/llvm-project/issues/148223)
 

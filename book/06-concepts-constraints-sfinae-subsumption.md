@@ -2,18 +2,18 @@
 
 > **一句话**：C++20 Concepts 并非只是把 `std::enable_if` 换了张漂亮马甲，而是把模板接口约束提升为编译器前端一等语义——通过惰性原子规范化、左到右短路求值、`SatisfactionCache` 哈希缓存与基于「同一源码原子表达式」的约束包含偏序（Subsumption），把 SFINAE 动辄数百万次瞬态辅助类实例化和数百行报错压成单行精准诊断；但一旦写漏内层 `requires`（让约束恒为 `true`）、复制粘贴布尔表达式破坏原子身份，或层层嵌套 `||` 析取触发 2^k 指数级 DNF 展开（LLVM `#248700`），同样会把编译速度拖入深渊。
 >
-> 🎯 **适用读者**：写过 `std::enable_if` 与 C++20 `concept` / `requires`，却对为何两个「逻辑等价」的重载在 Clang 下报二义性、为何 `requires { std::is_integral_v<T>; }` 放行了所有类型、或为何嵌套多个 `||` 概念后编译时间暴涨 20 倍一头雾水的 C++ 工程师。
+> 🎯 **适用读者**：写过 `std::enable_if` 与 C++20 `concept` / `requires`，却对为何两个「逻辑等价」的重载在 Clang 下报二义性、为何 `requires { std::is_integral_v<T>; }` 放行了所有类型、或为何嵌套多个 `||` 概念后编译时间激增 20 倍一头雾水的 C++ 工程师。
 
 ## 导读
 
 在 C++20 之前的二十年里，如果你想约束一个函数模板「只接受支持哈希且可拷贝的类型」，只能借用一门被称为 SFINAE（Substitution Failure Is Not An Error）的偏门黑魔法——在返回类型或默认模板形参里塞进层层嵌套的 `std::enable_if_t<std::is_copy_constructible_v<T> && ...>`。它不仅把函数签名写得面目全非、一旦实参不匹配就吐出长达数百行的模板替换失败瀑布，更致命的是它在编译器内部逼迫前端为每一个被淘汰的重载实例化大量瞬态辅助类模板，且没有任何自动偏序能力。
 
-C++20 通过 P0734R0 正式引入 Concepts Lite，彻底重塑了泛型接口的约束、重载排序与诊断体系。本篇锚定 Clang/LLVM 23.1.8 的 `clang/lib/Sema/SemaConcept.cpp` 与 GCC 16.2.0 的 `gcc/cp/constraint.cc`，从前端语义分析器源码拆解四个关键层次：
+C++20 通过 P0734R0 正式引入 Concepts Lite，改变了泛型接口的约束、重载排序与诊断体系。本篇锚定 Clang/LLVM 23.1.8 的 `clang/lib/Sema/SemaConcept.cpp` 与 GCC 16.2.0 的 `gcc/cp/constraint.cc`，从前端语义分析器源码拆解四个关键层次：
 
 1. SFINAE 的立即上下文边界与代价：拆解为何 SFINAE 与硬错误只隔一墙，并用 `calc/06.py` 量化 10,000 次调用 × 50 个重载下 200 万次瞬态类实例化与 20 万次缓存约束评估的代差。
-2. `requires` 子句 vs `requires` 表达式的四种需求：厘清简单需求、类型需求、复合需求（`noexcept` + 返回约束）与嵌套需求（`requires` 真值断言），彻底消灭 `requires { std::is_integral_v<T>; }` 恒真笔误。
+2. `requires` 子句 vs `requires` 表达式的四种需求：厘清简单需求、类型需求、复合需求（`noexcept` + 返回约束）与嵌套需求（`requires` 真值断言），消除 `requires { std::is_integral_v<T>; }` 恒真笔误。
 3. 原子约束规范化与 Subsumption 偏序源码：剖析 `SemaConcept.cpp:1202` `CheckConstraintSatisfaction`、`SatisfactionCache` 与 `SemaConcept.cpp:2571` `IsAtLeastAsConstrained`，解释为何「复制粘贴的等价表达式」永远无法包含彼此。
-4. 2^k DNF 指数爆炸与跨编译器真实裂痕：复盘 LLVM 23.x 三起新鲜上游事故——嵌套析取每增 10 个原子耗时暴涨 20 倍（`#248700`）、包含检查二次方插入退化（`#249675`），以及 Clang 与 GCC 在顶层 `cv` 参数映射上的包含判定分叉（`#250036` / `#75404`）。
+4. 2^k DNF 指数爆炸与跨编译器真实裂痕：复盘 LLVM 23.x 三起新鲜上游事故——嵌套析取每增 10 个原子耗时激增 20 倍（`#248700`）、包含检查二次方插入退化（`#249675`），以及 Clang 与 GCC 在顶层 `cv` 参数映射上的包含判定分叉（`#250036` / `#75404`）。
 
 ---
 
@@ -21,7 +21,7 @@ C++20 通过 P0734R0 正式引入 Concepts Lite，彻底重塑了泛型接口的
 
 ### 1.1 为什么 SFINAE 与硬编译错误只隔一堵薄墙
 
-SFINAE（替换失败并非错误 [[1]](https://en.cppreference.com/w/cpp/language/sfinae)）原本只是 C++98 为了防止「在重载决议期间尝试给某个无关函数模板代入类型实参失败时直接炸掉整次编译」而设立的容错规则。后来库作者们灵机一动，开始刻意在函数签名里借助 `std::enable_if` [[18]](https://en.cppreference.com/w/cpp/types/enable_if) 制造替换失败，借此把不合条件的模板候选踢出重载集。
+SFINAE（替换失败并非错误 [[1]](https://en.cppreference.com/w/cpp/language/sfinae)）原本只是 C++98 为了防止「在重载决议期间尝试给某个无关函数模板代入类型实参失败时直接耗尽整次编译」而设立的容错规则。后来库作者们灵机一动，开始刻意在函数签名里借助 `std::enable_if` [[18]](https://en.cppreference.com/w/cpp/types/enable_if) 制造替换失败，借此把不合条件的模板候选踢出重载集。
 
 但标准（`[temp.deduct.general]`）划定了一条极其微妙的红线：只有发生在函数类型、模板形参或显式表达式的立即上下文（Immediate Context）里的替换失败才享受 SFINAE 静默剔除；一旦替换过程顺带触发了某个类模板定义体、函数体或默认构造函数的隐式实例化，而错误发生在那些非立即上下文内部，编译器立刻抛出不可恢复的硬编译错误（Hard Error）。
 
@@ -93,7 +93,7 @@ concept GoodInt = std::is_integral_v<T>;
 当你用一组具体模板实参去检查某个受约束函数模板时，Clang 在 `clang/lib/Sema/SemaConcept.cpp:1202-1350` [[3]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/lib/Sema/SemaConcept.cpp) 的 `CheckConstraintSatisfaction`（GCC 见 `gcc/cp/constraint.cc` [[5]](https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/gcc/cp/constraint.cc)）按如下顺序执行：
 
 1. 按需规范化（Lazy Normalization）：把约束表达式递归展开所有的命名 `concept` 定义，拆成仅由逻辑合取（`&&`）、逻辑析取（`||`）与不可再拆的原子约束（Atomic Constraint，由「AST 表达式节点指针 + 模板参数映射表 Parameter Mapping」唯一标识）组成的约束树。注意括号外层的普通布尔运算符或用户重载的 `&&` 不会拆分，只有顶层规范化路径上的内置 `&&` / `||` 才形成逻辑树节点。
-2. 严格左到右短路：遇到 `A && B` 时若 `A` 不满足，立刻终止且绝不替换求值 `B`，彻底解决了旧 SFINAE 必须借助 `std::conjunction` 的尴尬。
+2. 严格左到右短路：遇到 `A && B` 时若 `A` 不满足，立刻终止且绝不替换求值 `B`，解决了旧 SFINAE 必须借助 `std::conjunction` 的尴尬。
 3. 满意度缓存（Satisfaction Cache）：每评估一个原子约束前，以「原子表达式 AST 指针 + 替换后的实参列表」查全局哈希缓存。如果同一模板库里 30 个重载都复用了 `std::input_iterator<It>`，该 Concept 的原子约束对同一迭代器类型只真实代入求值 1 次，其余 29 次直接 O(1) 命中缓存返回 `bool`。
 
 ![Clang SemaConcept 约束满足检查与满意度缓存（Satisfaction Cache）时序](assets/06-concepts-constraints-sfinae-subsumption/fig-06.svg)
@@ -129,7 +129,7 @@ template <SignedInt T> void g(T); // 对 int 精确选中此重载
 
 深入 Clang 的约束内部表示（`clang/include/clang/AST/ASTConcept.h` [[9]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/include/clang/AST/ASTConcept.h)），每一个规范化约束节点 `NormalizedConstraint` 要么是指向左右子约束的二元逻辑节点（`CompoundConstraint`，标记 `CCK_Conjunction` 或 `CCK_Disjunction`），要么是叶子节点 `AtomicConstraint`（保存原始未替换的 `Expr* ConstraintExpr` 与参数映射表 `ParameterMapping`）。重载决议阶段，`SemaTemplateDeduction.cpp` [[7]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/lib/Sema/SemaTemplateDeduction.cpp) 在完成实参推导后立刻验证约束满意度；若多个受约束候选都满足条件，`SemaOverload.cpp` [[8]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/lib/Sema/SemaOverload.cpp) 调用 `IsAtLeastAsConstrained` 对存活候选做两两偏序比较。
 
-理解了原子约束严格比对「表达式 AST + 参数映射顺序」之后，就能一眼看透标准库 `<concepts>` [[12]](https://en.cppreference.com/w/cpp/concepts) 里一个堪称教科书级的精妙设计——为什么 `std::same_as<T, U>` 不直接写成 `std::is_same_v<T, U>`？翻开 LLVM 23.1.8 的 `libcxx/include/__concepts/same_as.h` [[10]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/libcxx/include/__concepts/same_as.h) 与 GCC 16.2.0 的 `libstdc++-v3/include/std/concepts` [[11]](https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc++-v3/include/std/concepts)，两套标准库不约而同地写了看似多余的「双向合取」：
+理解了原子约束严格比对「表达式 AST + 参数映射顺序」之后，就能一眼看透标准库 `<concepts>` [[12]](https://en.cppreference.com/w/cpp/concepts) 里一个属于教科书级的精妙设计——为什么 `std::same_as<T, U>` 不直接写成 `std::is_same_v<T, U>`？翻开 LLVM 23.1.8 的 `libcxx/include/__concepts/same_as.h` [[10]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/libcxx/include/__concepts/same_as.h) 与 GCC 16.2.0 的 `libstdc++-v3/include/std/concepts` [[11]](https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc++-v3/include/std/concepts)，两套标准库不约而同地写了看似多余的「双向合取」：
 
 ```cpp
 // libcxx/include/__concepts/same_as.h (LLVM 23.1.8)
@@ -164,16 +164,16 @@ concept same_as = __same_as_impl<_Tp, _Up> && __same_as_impl<_Up, _Tp>;
 ![嵌套析取约束在 DNF 展开下呈 2^k 指数爆炸（LLVM #248700 实测每 10 原子涨 20 倍）](assets/06-concepts-constraints-sfinae-subsumption/fig-05.svg)
 *图 06-05：k 个二元析取项合取在 DNF 规范化下的 2^k 指数膨胀刻度（来源：`calc/06.py`）。*
 
-### 4.2 【公开事故】Clang 23.x 围绕 Subsumption 的三起真实上游问题
+### 4.2 【公开记录】Clang 23.x 围绕 Subsumption 的三起真实上游问题
 
-【公开事故】上述理论复杂度并非杞人忧天，仅在 2023–2026 年的 LLVM 上游仓库里，围绕约束包含就连续暴露了三起极具工程杀伤力的真实缺陷：
+【公开记录】上述理论复杂度并非杞人忧天，仅在 2023–2026 年的 LLVM 上游仓库里，围绕约束包含就连续暴露了三起极具工程杀伤力的真实缺陷：
 
-1. 嵌套析取包含排序耗时每 10 个原子暴涨 ~20 倍（`llvm/llvm-project#248700`，2026-12-03 [[13]](https://github.com/llvm/llvm-project/issues/248700)）：开发者报告从 Clang 21 升级至 Clang 23 期间，对包含嵌套 `||` 析取组合的受约束函数重载进行排序时，编译耗时呈现每增加 10 个原子约束就放大约 20 倍的指数级恶化，直接把原本秒级编译的头文件拖成 CI 超时。
+1. 嵌套析取包含排序耗时每 10 个原子激增 ~20 倍（`llvm/llvm-project#248700`，2026-12-03 [[13]](https://github.com/llvm/llvm-project/issues/248700)）：开发者报告从 Clang 21 升级至 Clang 23 期间，对包含嵌套 `||` 析取组合的受约束函数重载进行排序时，编译耗时呈现每增加 10 个原子约束就放大约 20 倍的指数级恶化，直接把原本秒级编译的头文件拖成 CI 超时。
 2. 概念包含检查里的二次方容器插入退化（`llvm/llvm-project#249675`，2026-12-07 [[14]](https://github.com/llvm/llvm-project/issues/249675)）：仅隔四天，LLVM 社区定位并提交补丁优化了 `SemaConcept` 包含检查内部集合去重插入的 O(N^2) 线性扫描热点，把大规模原子约束集的整理开销拉回线性。
 3. Clang 与 GCC 约束包含判定跨编译器分叉（`llvm/llvm-project#250036`，2026-12-08 [[15]](https://github.com/llvm/llvm-project/issues/250036) & `#75404`，2023-12-13 [[16]](https://github.com/llvm/llvm-project/issues/75404)）：同一份符合 C++20 标准的受约束重载代码，在 GCC `constraint.cc` 下干净编译通过并选中更特化版本，切到 Clang 却报重载二义性；根源在于 Clang 构造原子约束的模板参数映射表（Parameter Mapping）时对顶层 `cv`-qualifier（如 `const T`）及部分别名折叠的处理细节与 GCC 存在分叉。
 
 ![Clang 23.x 与 GCC 16 围绕约束包含的三起真实上游事故复盘](assets/06-concepts-constraints-sfinae-subsumption/fig-07.svg)
-*图 06-07：LLVM `#248700`、`#249675` 与 `#250036`/`#75404` 三起真实约束包含缺陷的现象、根因与防线对照。*
+*图 06-07：LLVM `#248700`、`#249675` 与 `#250036`/`#75404` 三起真实约束包含缺陷的现象、根因与检查机制对照。*
 
 这些真实事故指向一条极其务实的工程选型准则：不要把所有编译期分支都做成重载加 Subsumption。只要不同能力分支的外部函数签名一致、仅内部实现不同（例如判断容器是否支持 `reserve` 或类型是否 `trivially_copyable`），优先在单一函数模板体内写 `if constexpr (Concept<T>)` [[19]](https://en.cppreference.com/w/cpp/language/if#Constexpr_if)——彻底绕开重载决议与 DNF 偏序展开，编译速度最快且 100% 免疫跨编译器包含分叉；只有面向类模板偏特化或确实需要不同函数签名时，才采用严格单调叠加的命名 Concept 重载（`A` → `A && B`）。
 
@@ -200,7 +200,7 @@ concept same_as = __same_as_impl<_Tp, _Up> && __same_as_impl<_Up, _Tp>;
 
 - [ ] 彻底清理 `requires { trait_v<T>; }` 恒真笔误：用正则扫描仓库里所有 `requires\s*\{[^}]*(_v|::value)`，检查是否遗漏内层 `requires` 关键字；记住简单需求只查语法合法不查布尔值真假。
 - [ ] 所有希望触发 Subsumption 的重载必须复用同一个命名 Concept：绝不在两个重载上各自复制粘贴等价的布尔表达式或 `requires` 块；按严格单调递增链（如 `BaseConcept` → `DerivedConcept = BaseConcept && Extra`）搭积木。
-- [ ] 严防嵌套 `||` 析取组合引爆 DNF 编译超时：尽量避免把多个 `(A || B)` 形式的 Concept 用 `&&` 串联参与重载偏序（规避 LLVM `#248700` 的 2^k 展开）；若确实需要「多选一类型白名单」，将其折叠成一个普通 `constexpr bool` 辅助变量模板（单个不可拆原子）而非多层 `||` 概念。
+- [ ] 严防嵌套 `||` 析取组合引发 DNF 编译超时：尽量避免把多个 `(A || B)` 形式的 Concept 用 `&&` 串联参与重载偏序（规避 LLVM `#248700` 的 2^k 展开）；若确实需要「多选一类型白名单」，将其折叠成一个普通 `constexpr bool` 辅助变量模板（单个不可拆原子）而非多层 `||` 概念。
 - [ ] 签名相同的多路分派一律用函数体内 `if constexpr` 替代多版本重载：消除两两包含检查（`N*(N-1)/2`）与跨编译器 Subsumption 分歧风险，编译期零偏序开销。
 - [ ] 在复合需求里核对箭头右侧必须是 Concept 而非类型：写成 `{ x.size() } -> std::same_as<std::size_t>;` 或 `std::convertible_to<std::size_t>`，切勿误写成 `-> std::size_t`。
 - [ ] 在多编译器（Clang + GCC）CI 矩阵下验证复杂约束重载：针对涉及顶层 `cv` 限定与别名模板的 Concept 偏序（如 `#250036` / `#75404`），确保双前端一致选中目标重载，避免线上切换工具链才爆二义性。
