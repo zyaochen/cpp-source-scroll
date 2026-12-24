@@ -21,7 +21,7 @@
 
 ### 1.1 为什么模板不能等到实例化才查名字
 
-早期 MSVC 曾采用类似「延迟文本展开」的单阶段模板解析，直到实例化时才做完整名称查找与语法检查。这种偷懒做法带来两个灾难性后果：其一，模板定义本身即便存在低级拼写错误，只要没人实例化就不会报错；其二，调用方在实例化点之前随便声明一个同名函数或全局变量，就会暗中劫持模板内部原本想调用的辅助函数，彻底破坏模块化封装。
+早期 MSVC 曾采用类似「延迟文本展开」的单阶段模板解析，直到实例化时才做完整名称查找与语法检查。这种偷懒做法带来两个严重后果：其一，模板定义本身即便存在低级拼写错误，只要没人实例化就不会报错；其二，调用方在实例化点之前随便声明一个同名函数或全局变量，就会暗中劫持模板内部原本想调用的辅助函数，彻底破坏模块化封装。
 
 ISO C++ 标准因此确立了两阶段名称查找（Two-Phase Name Lookup [[1]](https://en.cppreference.com/w/cpp/language/two-phase_lookup)），Clang 在 `SemaTemplate.cpp` [[4]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/lib/Sema/SemaTemplate.cpp) 与 `SemaTemplateInstantiate.cpp` [[5]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/lib/Sema/SemaTemplateInstantiate.cpp) 中将其严格拆分为两个独立阶段：
 
@@ -140,12 +140,12 @@ public:
 
 ---
 
-## 4. 【公开事故】Clang 23.x 三起真实上游 ADL 缺陷复盘
+## 4. 【公开记录】Clang 23.x 三起真实上游 ADL 缺陷复盘
 
-【公开事故】即便是一套定型近三十年的语言规则，ADL 与现代模板、模块和标准库特性的叠加在 2026 年底依然在 Clang 上游暴露了三起极具警示意义的真实缺陷：
+【公开记录】即便是一套定型近三十年的语言规则，ADL 与现代模板、模块和标准库特性的叠加在 2026 年底依然在 Clang 上游暴露了三起极具警示意义的真实缺陷：
 
 1. 递归 ADL 触发编译器栈溢出崩溃（`llvm/llvm-project#242618`，2026-11-14 [[14]](https://github.com/llvm/llvm-project/issues/242618)）：在深度嵌套类模板与 CRTP 参数构成的关联类图上，`FindAssociatedClassesAndNamespaces` 持续递归追溯关联类与外层上下文而未及时剪枝，直接耗尽编译器进程调用栈引发 ICE 崩溃。
-2. libc++ `std::vector` 内部指针交换误经 ADL 触发外部劫持（`llvm/llvm-project#248643`，2026-12-03 [[15]](https://github.com/llvm/llvm-project/issues/248643)）：当用户使用自定义分配器提供的奇异指针（fancy pointer）并在指针命名空间里提供了非标准 `swap` 时，libc++ `vector` 内部代码若通过非限定 `swap` 交换内部指针，会意外经 ADL 跳转至用户自定义函数。修复方案非常直接：容器内部交换底层指针句柄一律显式调用限定版 `std::swap`（或 `std::ranges::swap`）彻底关闭非受控 ADL。
+2. libc++ `std::vector` 内部指针交换误经 ADL 触发外部劫持（`llvm/llvm-project#248643`，2026-12-03 [[15]](https://github.com/llvm/llvm-project/issues/248643)）：当用户使用自定义分配器提供的奇异指针（fancy pointer）并在指针命名空间里提供了非标准 `swap` 时，libc++ `vector` 内部代码若通过非限定 `swap` 交换内部指针，会意外经 ADL 跳转至用户自定义函数。修复方案非常直接：容器内部交换底层指针句柄一律显式调用限定版 `std::swap`（或 `std::ranges::swap`）关闭非受控 ADL。
 3. 非限定查找已命中类成员时 Clang 仍违规对 `template-id` 执行 ADL（`llvm/llvm-project#255045`，2026-12-21 [[16]](https://github.com/llvm/llvm-project/issues/255045)）：按照 ISO C++ 规则，当类内非限定查找已经找到本类成员函数时应停止 ADL；但对于显式带模板实参列表的调用 `foo<T>(x)`，Clang 错误地继续对实参 `x` 执行了 ADL 导致把外部同名函数模板拖进候选集。工程规避方式简单可靠：在类成员函数内调用本类的模板成员函数时，一律显式加 `this->foo<T>(x)`。
 
 ![Clang 23.x 围绕 ADL 的三起真实上游缺陷复盘](assets/05-templates-name-lookup-overload-adl/fig-07.svg)
@@ -253,9 +253,9 @@ template class Serializer<OrderMsg>;
 
 [13] cppreference — One Definition Rule (ODR) & IFNDR. [https://en.cppreference.com/w/cpp/language/definition](https://en.cppreference.com/w/cpp/language/definition)
 
-[14] LLVM Issue `#242618` — `[clang] Prevent stack overflow during recursive ADL` (2026). [https://github.com/llvm/llvm-project/issues/242618](https://github.com/llvm/llvm-project/issues/242618)
+[14] LLVM PR `#242618` — `[clang] Prevent stack overflow during recursive ADL` (2026, open). [https://github.com/llvm/llvm-project/issues/242618](https://github.com/llvm/llvm-project/issues/242618)
 
-[15] LLVM PR `#248643` — `[libc++] Don't use ADL to swap vector's internal pointers` (2026). [https://github.com/llvm/llvm-project/issues/248643](https://github.com/llvm/llvm-project/issues/248643)
+[15] LLVM PR `#248643` — `[libc++] Don't use ADL to swap vector's internal pointers` (2026, open). [https://github.com/llvm/llvm-project/issues/248643](https://github.com/llvm/llvm-project/issues/248643)
 
 [16] LLVM Issue `#255045` — `[clang] ADL is performed for a template-id call when unqualified lookup finds a class member` (2026). [https://github.com/llvm/llvm-project/issues/255045](https://github.com/llvm/llvm-project/issues/255045)
 

@@ -84,7 +84,7 @@
       "to": "cb",
       "t1": 2.8,
       "t2": 3.8,
-      "label": "CAS(&use, 1 → 2) 失败！刷新为 0",
+      "label": "CAS(&use, 1 → 2) 失败，刷新为 0",
       "mono": true,
       "tone": "blue"
     }

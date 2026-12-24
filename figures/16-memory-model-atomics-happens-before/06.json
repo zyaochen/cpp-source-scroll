@@ -55,7 +55,7 @@
         },
         {
           "label": ">16 B 结构体",
-          "role": "静默退化全局锁池！",
+          "role": "静默退化全局锁池",
           "icon": "warning",
           "tone": "rose",
           "commit_idx": 2,

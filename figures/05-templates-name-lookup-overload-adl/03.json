@@ -87,5 +87,5 @@
       ]
     }
   ],
-  "note": "转发引用模板 template<class T> f(T&&) 对非常量左值精确匹配，常意外抢走非 const 拷贝构造！"
+  "note": "转发引用模板 template<class T> f(T&&) 对非常量左值精确匹配，常意外抢走非 const 拷贝构造"
 }

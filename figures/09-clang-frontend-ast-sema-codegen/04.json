@@ -63,5 +63,5 @@
       ]
     }
   ],
-  "note": "超大 Unity Build 若让单 TU 展开源码超 2 GiB 会直接撞碎 32 位 SourceLocation 上限报 fatal error！"
+  "note": "超大 Unity Build 若让单 TU 展开源码超 2 GiB 会直接撞碎 32 位 SourceLocation 上限报 fatal error"
 }

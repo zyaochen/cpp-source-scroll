@@ -27,8 +27,8 @@
 <text x="46.0" y="218.0" font-size="11" fill="#5C6378">容</text>
 <rect x="46.0" y="223.0" width="103.6" height="18" rx="9" fill="#DBEAFE" stroke="#2563EB" stroke-width="1"/><text x="97.8" y="235.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E3A8A">缓存元数据膨胀</text>
 <path d="M 224.7 149.6 C 224.1 183.0, 224.8 217.0, 225.3 249.8" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
-<text x="235.0" y="165.0" font-size="12.2" fill="#2B2D42">空闲核心或零溢出场景下提前扩容 Per-CPU</text>
-<text x="235.0" y="183.0" font-size="12.2" fill="#2B2D42">Slab 并分配元数据</text>
+<text x="235.0" y="165.0" font-size="12.2" fill="#2B2D42">上游 PR 指出空闲核心或零溢出下提前扩容</text>
+<text x="235.0" y="183.0" font-size="12.2" fill="#2B2D42">Per-CPU Slab 并分配元数据</text>
 <path d="M 527.1 149.7 C 527.0 183.0, 527.1 217.0, 526.9 249.9" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
 <text x="536.7" y="165.0" font-size="12.2" fill="#2B2D42">ShouldResizeSlab 未要求非零溢出且</text>
 <text x="536.7" y="183.0" font-size="12.2" fill="#2B2D42">resize 元数据非按需惰性分配</text>

@@ -6,11 +6,11 @@
 
 ## 导读
 
-在 C++11 刚刚引入 `constexpr` 时，它还苛刻到函数体里只能塞下一条 `return` 语句，写个阶乘都要靠三目运算符硬递归。到了 C++14、C++17、C++20 与 C++23，编译期计算的边界被一次次炸开：循环、局部变量、虚函数调用、`try/catch`、`std::vector` 与 `std::string` 的动态堆分配、`if consteval` 双轨加速相继入场，直至 C++26 P2996 静态反射把整个编译期元编程推向高潮。
+在 C++11 刚刚引入 `constexpr` 时，它还苛刻到函数体里只能塞下一条 `return` 语句，写个阶乘都要靠三目运算符硬递归。到了 C++14、C++17、C++20 与 C++23，编译期计算的边界被一次次触发：循环、局部变量、虚函数调用、`try/catch`、`std::vector` 与 `std::string` 的动态堆分配、`if consteval` 双轨加速相继入场，直至 C++26 P2996 静态反射把整个编译期元编程推向高潮。
 
 但所有把计算搬进编译期的工程师，很快都会撞上四堵真实工程墙：为什么明明标了 `constexpr` 的函数在生产二进制里依然发射了一堆运行期指令？为什么编译期执行 `std::vector` 时一旦把指针留到全局就立刻报错？为什么跑一个 50 万次循环生成查表能把前端编译拖慢几十毫秒甚至撞上步数熔断？为什么 Clang 要花整整六年时间重写一套全新的 Bytecode 字节码虚拟机来取代服役十余年的 `ExprConstant.cpp` AST 解释器？
 
-本篇锚定 Clang/LLVM 23.1.8（`clang/lib/AST/ExprConstant.cpp`、`clang/lib/AST/ByteCode/Interp.cpp`、`InterpBlock.cpp`、`InterpFrame.cpp`）与 GCC 16.2.0（`gcc/cp/constexpr.cc`），沿着「三关键字契约 → 解释器源码引擎 → 瞬态堆与零 UB 铁律 → C++23/26 演进」四段完整展开：
+本篇锚定 Clang/LLVM 23.1.8（`clang/lib/AST/ExprConstant.cpp`、`clang/lib/AST/ByteCode/Interp.cpp`、`InterpBlock.cpp`、`InterpFrame.cpp`）与 GCC 16.2.0（`gcc/cp/constexpr.cc`），沿着「三关键字契约 → 解释器源码引擎 → 瞬态堆与零 UB 硬约束 → C++23/26 演进」四段完整展开：
 
 1. `constexpr`、`consteval` 与 `constinit` 精准分工：厘清编译期求值保证、ELF 段落盘与 SIOF 根治机制。
 2. AST 树遍历器 vs Clang 新 Bytecode 栈机源码解剖：对比 `ExprConstant.cpp` 逐节点堆建 `APValue` 与 `ByteCode/Interp.cpp` 扁平字节码在 50 万次循环下的约 10 倍性能代差，以及默认 1,048,576 步 / 512 层的资源熔断阈值。
@@ -67,7 +67,7 @@ StepsLeft(C.getLangOpts().ConstexprStepLimit), // 默认 1,048,576 步 (2^20)
 
 面对 C++20/23/26 越来越重的编译期计算（尤其是编译期解析 JSON、排序大型路由表与 C++26 静态反射元程序），旧 AST 遍历器的性能已经彻底捉襟见肘。LLVM 社区为此在 `clang/lib/AST/ByteCode/` 下从零打造了新一代字节码虚拟机（可通过 `-fexperimental-new-constant-interpreter` 启用 [[11]](https://clang.llvm.org/docs/ClangCommandLineReference.html)）：
 
-- `ByteCode/Interp.cpp` [[5]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/lib/AST/ByteCode/Interp.cpp) 与 `ByteCode/InterpFrame.cpp` [[7]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/lib/AST/ByteCode/InterpFrame.cpp)：不再反复在指针稀疏的 AST 上跳来跳去，而是先把被调用的 `constexpr` 函数一次性编译成紧密连续的扁平字节码指令流，执行时在紧凑的连续内存栈 `InterpStack` 上按顺序推进指令指针，彻底消除每个循环步的 `APValue` 堆分配抖动。
+- `ByteCode/Interp.cpp` [[5]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/lib/AST/ByteCode/Interp.cpp) 与 `ByteCode/InterpFrame.cpp` [[7]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/lib/AST/ByteCode/InterpFrame.cpp)：不再反复在指针稀疏的 AST 上跳来跳去，而是先把被调用的 `constexpr` 函数一次性编译成紧密连续的扁平字节码指令流，执行时在紧凑的连续内存栈 `InterpStack` 上按顺序推进指令指针，消除每个循环步的 `APValue` 堆分配抖动。
 - `ByteCode/InterpBlock.cpp` [[6]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/lib/AST/ByteCode/InterpBlock.cpp)：每个编译期对象（包括局部变量与 C++20 瞬态 `new` 分配块）都被包装在带描述符元数据头的 `InterpBlock` 中，用位图精细追踪每一个字节的初始化状态、联合体活跃成员和生命周期边界，遇到任何悬空指针、越界或未初始化读取都能瞬间精准拦截。
 - `ByteCode/InterpBuiltin.cpp` [[8]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/lib/AST/ByteCode/InterpBuiltin.cpp)：直接为 `std::bit_cast`、`__builtin_memcpy`、`strlen` 等高频内建函数提供零解释循环的原生直通实现。
 
@@ -84,7 +84,7 @@ StepsLeft(C.getLangOpts().ConstexprStepLimit), // 默认 1,048,576 步 (2^20)
 
 C++20 通过 P0784R7 [[12]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2019/p0784r7.html) 迈出了历史性一步：允许在常量求值过程中调用 `new` 与 `delete`、`std::allocator<T>::allocate`、`std::construct_at`，从而让 `std::vector` 和长 `std::string` 都能直接在 `constexpr` / `consteval` 函数里正常排序、拼接、去重与动态扩容。
 
-但标准设立了一条铁律——瞬态分配约束（Transient Allocation）：任何在常量表达式求值内部通过 `new` 申请的堆内存，必须在本次常量求值结束之前 100% `delete` 归还干净，绝不允许把指向编译期堆块的指针逃逸并保存到 `constexpr` 全局变量里。
+但标准设立了一条硬约束——瞬态分配约束（Transient Allocation）：任何在常量表达式求值内部通过 `new` 申请的堆内存，必须在本次常量求值结束之前 100% `delete` 归还干净，绝不允许把指向编译期堆块的指针逃逸并保存到 `constexpr` 全局变量里。
 
 原因极其直观：编译器在编译期虚拟出来的堆地址（例如 `InterpBlock*`）只在编译器进程里短暂存在，到了生成 ELF 目标文件时根本没有对应的运行期堆管理器来接管它的后续 `delete` 或扩容。因此写下 `constexpr std::vector<int> g = {1, 2, 3};` 会直接触发编译错误 `is not a constant expression: allocation performed here was not deallocated`。
 
@@ -111,7 +111,7 @@ inline constexpr auto kPrimes = freeze_primes();
 
 ### 3.2 `constexpr` 是免费的静态 UB 探测器
 
-常被低估的一份超级红利是：C++ 标准禁止常量求值器执行任何未定义行为（UB）。在普通运行期代码里，有符号整数溢出、数组越界 1 字节、读取 `union` 非活跃成员、解引用悬空指针或使用未初始化变量，往往在 `-O2` 下悄无声息地产生诡异错数；可一旦你把同一个核心算法函数标上 `constexpr` 并写几条 `static_assert(algo(edge_case) == expected);` 跑在编译期单元测试里，无论是 `ExprConstant.cpp` 还是 `ByteCode/InterpBlock.cpp` 都会在触碰 UB 的第一条指令直接报硬错误并打印完整调用栈，堪称零成本的编译期 Sanitizer。
+常被低估的一份超级红利是：C++ 标准禁止常量求值器执行任何未定义行为（UB）。在普通运行期代码里，有符号整数溢出、数组越界 1 字节、读取 `union` 非活跃成员、解引用悬空指针或使用未初始化变量，往往在 `-O2` 下悄无声息地产生诡异错数；可一旦你把同一个核心算法函数标上 `constexpr` 并写几条 `static_assert(algo(edge_case) == expected);` 跑在编译期单元测试里，无论是 `ExprConstant.cpp` 还是 `ByteCode/InterpBlock.cpp` 都会在触碰 UB 的第一条指令直接报硬错误并打印完整调用栈，属于零成本的编译期 Sanitizer。
 
 ![C++20 constexpr 瞬态堆分配（Transient Allocation）生命周期铁律](assets/07-constexpr-consteval-compile-time-eval/fig-03.svg)
 *图 07-03：C++20 编译期 `new`/`delete` 瞬态堆分配的合法闭环路径与逃逸/UB 硬拦截状态机。*
@@ -130,16 +130,16 @@ C++20 引入的 `std::bit_cast<To>(from)` 完美解决了这一矛盾：它要�
 
 高性能基础库（如哈希、编解码、字符串查找）往往面临两难：既想把函数标为 `constexpr` 供编译期查表使用，又想在运行期调用 AVX2/NEON SIMD 内建指令或硬件 `crc32` 加速（而这些硬件内建通常不支持常量求值）。
 
-C++20 曾试图通过库函数 `std::is_constant_evaluated()` 解决，但立刻酿成了全行业高频惨案：无数开发者顺手写成了 `if constexpr (std::is_constant_evaluated())`——由于 `if constexpr` 的条件本身永远处于常量求值语境，`std::is_constant_evaluated()` 在这里恒返回 `true`，导致整个运行期 SIMD 快路径被静默死代码消除，性能暴跌却毫无察觉。
+C++20 曾试图通过库函数 `std::is_constant_evaluated()` 解决，但立刻酿成了全行业高频惨案：无数开发者顺手写成了 `if constexpr (std::is_constant_evaluated())`——由于 `if constexpr` 的条件本身永远处于常量求值语境，`std::is_constant_evaluated()` 在这里恒返回 `true`，导致整个运行期 SIMD 快路径被静默死代码消除，性能骤降却毫无察觉。
 
-C++23 通过 P1938R3 [[13]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2021/p1938r3.html) 正式引入语言级关键字 `if consteval` [[14]](https://en.cppreference.com/w/cpp/language/if#Consteval_if) 彻底终结了这个坑：语法上绝不允许加括号也不与 `if constexpr` 混淆，并且在 `if consteval { ... }` 分支内合法允许直接调用 `consteval` 即时函数，而 `else { ... }` 分支则全速奔跑运行期 SIMD 与硬件指令。
+C++23 通过 P1938R3 [[13]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2021/p1938r3.html) 正式引入语言级关键字 `if consteval` [[14]](https://en.cppreference.com/w/cpp/language/if#Consteval_if) 终结了这个坑：语法上绝不允许加括号也不与 `if constexpr` 混淆，并且在 `if consteval { ... }` 分支内合法允许直接调用 `consteval` 即时函数，而 `else { ... }` 分支则全速奔跑运行期 SIMD 与硬件指令。
 
 ![if consteval（C++23）双轨加速决策树：编译期安全纯 C++ vs 运行期 SIMD 内建](assets/07-constexpr-consteval-compile-time-eval/fig-06.svg)
 *图 07-06：C++23 `if consteval` 在常量求值分支与运行期 SIMD 硬件快路径之间的分派决策。*
 
-### 4.2 【公开事故】Clang Bytecode 新解释器演进中的三起真实上游缺陷
+### 4.2 【公开记录】Clang Bytecode 新解释器演进中的三起真实上游缺陷
 
-【公开事故】尽管 LLVM 23 的新字节码解释器在重度常量求值上带来了约 10 倍的速度飞跃，但在全面取代旧 `ExprConstant.cpp` 之前，上游在 2025–2026 年仍持续暴露出诊断与语言扩展兼容性的真实缺陷：
+【公开记录】尽管 LLVM 23 的新字节码解释器在重度常量求值上带来了约 10 倍的速度飞跃，但在全面取代旧 `ExprConstant.cpp` 之前，上游在 2025–2026 年仍持续暴露出诊断与语言扩展兼容性的真实缺陷：
 
 1. 缺失 `-Winvalid-constexpr` 静态诊断（`llvm/llvm-project#181857`，2026-02-17 [[15]](https://github.com/llvm/llvm-project/issues/181857)）：按照规范，若一个 `constexpr` 函数体中不存在任何可合法进行常量求值的执行路径，旧 AST 解释器会通过 `-Winvalid-constexpr` 提前预警；而切换到新 Bytecode 解释器后该诊断意外静默丢失，导致不可编译期求值的缺陷被掩盖直到下游真正拿去初始化常量才炸裂。
 2. GNU `switch` 区间扩展 `case 'a' ... 'z':` 求值失败（`llvm/llvm-project#165969`，2025-11-01 [[16]](https://github.com/llvm/llvm-project/issues/165969)）：历史 C/C++ 解析器代码常在 `switch` 里使用 GNU `case` 范围扩展；早期 Clang Bytecode 编译器后端未完整降低范围跳转表指令，导致原本在旧解释器下正常编译的 `constexpr` 词法分析器一开 `-fexperimental-new-constant-interpreter` 就编译失败。
@@ -166,7 +166,7 @@ C++23 通过 P1938R3 [[13]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/
 1. C++11 / 14：打破模板元编程对编译期计算的垄断，让常规循环与变量修改进入常量求值器。
 2. C++20：`consteval`、`constinit`、虚函数与瞬态堆分配（P0784R7）齐聚，标准库 `std::vector`/`std::string`/`<algorithm>` 全面跨入编译期。
 3. C++23：`if consteval`（P1938R3）优雅打通编译期标准实现与运行期 SIMD 硬件快路径；`<cmath>` 常用数学函数迈向 `constexpr`；LLVM 推进 Bytecode VM 彻底突破编译期解释性能瓶颈。
-4. C++26（P2996 静态反射 [[18]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p2996r13.html)）：依托 `consteval` 与编译期值类型 `std::meta::info`（反射运算符 `^^T` 与拼接器 `[:r:]`），直接用普通 C++ 循环在编译期遍历结构体成员名、枚举值与类型特征，彻底终结几十年来靠脆弱宏（`X-Macro`）与外部代码生成器手写 JSON/Protobuf 序列化和枚举转字符串的历史。
+4. C++26（P2996 静态反射 [[18]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p2996r13.html)）：依托 `consteval` 与编译期值类型 `std::meta::info`（反射运算符 `^^T` 与拼接器 `[:r:]`），直接用普通 C++ 循环在编译期遍历结构体成员名、枚举值与类型特征，终结几十年来靠脆弱宏（`X-Macro`）与外部代码生成器手写 JSON/Protobuf 序列化和枚举转字符串的历史。
 
 ![C++ 编译期计算十五年演进：从单行 return 走到瞬态堆、字节码 VM 与 C++26 反射](assets/07-constexpr-consteval-compile-time-eval/fig-09.svg)
 *图 07-09：C++11 至 C++26 编译期计算与静态反射的四阶段演进路线图。*

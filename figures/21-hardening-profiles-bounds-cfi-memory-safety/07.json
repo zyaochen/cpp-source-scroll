@@ -15,12 +15,12 @@
     {
       "name": "LLVM #249039",
       "subtitle": "2026-12 ThinLTO+CFI",
-      "badge": "cfi-icall 崩溃",
+      "badge": "cfi-icall 链接失败",
       "tone": "rose",
       "cells": [
-        "ThinLTO 组合 -fsanitize=cfi-icall 触发意外崩溃",
-        "弱符号或跨 TU 函数指针类型哈希在导入后不匹配",
-        "生产优先开 cfi-vcall/derived-cast，cfi-icall 必过全量回归"
+        "ThinLTO 组合 -fsanitize=cfi-icall 触发 libc++ 链接失败",
+        "libc++ std::__is_function_overridden 与 cfi-icall 存在链接冲突",
+        "生产优先开 cfi-vcall/derived-cast，cfi-icall 必过全量链接回归"
       ]
     },
     {
@@ -29,9 +29,9 @@
       "badge": "shared_ptr 加固",
       "tone": "green",
       "cells": [
-        "libc++ 落地 P3697R1 加固 shared_ptr::operator[]",
+        "libc++ 提交 P3697R1 PR 加固 shared_ptr::operator[]（评审中）",
         "补齐智能指针数组下标的 O(1) 越界前置检查",
-        "升级 LLVM 23.1.8+ 即可自动覆盖智能指针数组边界"
+        "跟进 PR 合并后升级标准库即可覆盖智能指针数组边界"
       ]
     },
     {
@@ -40,9 +40,9 @@
       "badge": "view_interface",
       "tone": "green",
       "cells": [
-        "libc++ 加固 ranges::view_interface::operator[]",
-        "防止通过 Ranges 视图下标绕过 Hardening 检查",
-        "确保视图切片与原生容器享有同等越界防线"
+        "libc++ 提交 PR 加固 ranges::view_interface::operator[]（评审中）",
+        "防止通过有界 Ranges 视图下标绕过 Hardening 检查",
+        "合并后视图切片可与原生容器享有同等越界检查"
       ]
     },
     {
@@ -51,9 +51,9 @@
       "badge": "标志组合陷阱",
       "tone": "amber",
       "cells": [
-        "-fno-exceptions 与 cfi-icall 跨库组合触发异常检查",
-        "异常表与跨 DSO 间接调用类型元数据存在边界耦合",
-        "统一全仓可见性与异常编译标志后再启用 cross-dso"
+        "libc++ 开启 -fno-exceptions 与 -fsanitize=cfi-icall 冲突",
+        "无异常配置下的 libc++ 内部路径与 cfi-icall 存在组合约束",
+        "启用 cfi-icall 前须针对目标标准库与异常开关做全量回归"
       ]
     }
   ],

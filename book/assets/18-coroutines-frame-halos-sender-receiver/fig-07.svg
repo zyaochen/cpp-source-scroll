@@ -62,8 +62,8 @@
 <text x="536.7" y="367.0" font-size="12.2" fill="#2B2D42">协程被拆分为 ramp/resume/destroy 多个</text>
 <text x="536.7" y="385.0" font-size="12.2" fill="#2B2D42">克隆函数后样本映射未对齐</text>
 <path d="M 828.7 352.2 C 829.2 378.7, 828.8 406.3, 828.0 432.6" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
-<text x="838.3" y="367.0" font-size="12.2" fill="#2B2D42">升级 LLVM 23+ 修复后再为重度协程服务全</text>
-<text x="838.3" y="385.0" font-size="12.2" fill="#2B2D42">面铺开 AutoFDO</text>
+<text x="838.3" y="367.0" font-size="12.2" fill="#2B2D42">确认上游 #253817 修复落地后再为重度协程</text>
+<text x="838.3" y="385.0" font-size="12.2" fill="#2B2D42">服务全面铺开 AutoFDO</text>
 <rect x="34.0" y="451.0" width="1092.0" height="34.5" rx="8.0" fill="#F7F3E8" fill-opacity="0.9"/><path d="M 41.6 450.8 Q 579.1 451.8, 1117.7 450.5 Q 1126.0 450.8, 1126.6 458.5 Q 1125.7 467.1, 1126.6 477.5 Q 1126.6 485.1, 1117.9 484.9 Q 581.1 484.7, 42.3 485.3 Q 34.1 485.7, 33.5 477.7 Q 33.0 468.4, 33.8 459.6 Q 34.5 451.2, 41.5 451.4" fill="none" stroke="#C7BEAA" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/><path d="M 41.6 450.4 Q 578.7 451.7, 1118.2 451.7 Q 1126.5 451.4, 1126.7 459.3 Q 1127.4 470.0, 1125.2 477.0 Q 1125.1 485.5, 1117.5 484.9 Q 579.3 484.6, 42.3 486.0 Q 33.9 485.2, 33.7 477.1 Q 34.6 466.5, 33.5 458.2 Q 34.2 451.4, 41.9 451.5" fill="none" stroke="#C7BEAA" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
 <text x="46.0" y="471.0" font-size="12.5" fill="#5C6378">注：来源：llvm/llvm-project#248074、#253387、#253817（以及 #247047 CoroSplit rematerialize）</text>
 </svg>

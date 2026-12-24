@@ -93,7 +93,7 @@
     {
       "node": "unw",
       "t": 2.2,
-      "text": "为何要分两阶段？如果全栈无任何 catch 匹配，Phase 1 直接调用 std::terminate()，保留完整原始现场栈供 coredump 排查！",
+      "text": "为何要分两阶段？如果全栈无任何 catch 匹配，Phase 1 直接调用 std::terminate()，保留完整原始现场栈供 coredump 排查",
       "side": "bottom",
       "tone": "blue"
     }

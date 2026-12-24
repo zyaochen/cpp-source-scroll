@@ -1,7 +1,7 @@
 {
   "type": "spacetime",
   "title": "生产崩溃离线解剖闭环：12 MiB Minidump + Build-ID 符号库 + GDB/LLDB 还原",
-  "subtitle": "避免 32 GiB 全量 Coredump 16 秒刷盘停顿打爆容器磁盘与摘流雪崩",
+  "subtitle": "避免 32 GiB 全量 Coredump 16 秒刷盘停顿写满容器磁盘并触发摘流",
   "badge": "崩溃闭环解剖",
   "width": 1120,
   "lane_height": 96,
@@ -84,7 +84,7 @@
     {
       "node": "sym",
       "t": 3.3,
-      "text": "严禁直接 strip 丢弃符号却不归档！保留 Build-ID 映射表让每一条生产崩溃地址 3 秒变成带行号源码",
+      "text": "严禁直接 strip 丢弃符号却不归档，保留 Build-ID 映射表让每一条生产崩溃地址 3 秒变成带行号源码",
       "side": "bottom",
       "tone": "blue"
     }

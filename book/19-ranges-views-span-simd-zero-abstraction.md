@@ -1,6 +1,6 @@
 # CPP-19｜并发内存模型、原子原语与协程异步｜C++20/23 Ranges、Views、`std::span`、`std::mdspan` 与零成本抽象边界
 
-> **一句话**：C++20/23 Ranges 惰性视图管道、`std::span` 与 `std::mdspan` 正在把现代 C++ 从「裸 `(ptr, len)` 参数对 + 中间 `std::vector` 反复拷贝」的历史泥潭彻底拉出来——面对 1,000 万元素三级处理管道，传统急切拷贝要吞掉 76.29 MiB 堆内存并全量扫描，而 `views::filter | views::transform | views::take(1000)` 仅需 0 B 中间堆内存、扫描约 2,000 项即短路停止（做功少 5,000 倍）；同时 16 B `std::span` 与零拷贝多维 `std::mdspan` 把连续内存与行/列主序显式编码进类型系统（避免跨列步长 4096 引发的 16 倍缓存失配），但唯有看清 `filter_view` 阻断向量化、深层嵌套模板拖慢 Debug 与编译时间等抽象泄漏边界，再结合 C++26 `std::simd`，才算真正驾驭零开销数据抽象。
+> **一句话**：C++20/23 Ranges 惰性视图管道、`std::span` 与 `std::mdspan` 正在把现代 C++ 从「裸 `(ptr, len)` 参数对 + 中间 `std::vector` 反复拷贝」的历史泥潭暴露出来——面对 1,000 万元素三级处理管道，传统急切拷贝要吞掉 76.29 MiB 堆内存并全量扫描，而 `views::filter | views::transform | views::take(1000)` 仅需 0 B 中间堆内存、扫描约 2,000 项即短路停止（做功少 5,000 倍）；同时 16 B `std::span` 与零拷贝多维 `std::mdspan` 把连续内存与行/列主序显式编码进类型系统（避免跨列步长 4096 引发的 16 倍缓存失配），但唯有看清 `filter_view` 阻断向量化、深层嵌套模板拖慢 Debug 与编译时间等抽象泄漏边界，再结合 C++26 `std::simd`，才算真正驾驭零开销数据抽象。
 >
 > 🎯 **适用读者**：尝试用 `std::views::filter | std::views::transform` 却遇到「为什么 `const&` 不能遍历 `filter_view`」「为什么套了五层管道后 `-O0` 慢十倍、`-O2` 也没向量化」，或想彻底掌握 `std::span`、`std::mdspan`（`layout_right`/`layout_left`）与 C++26 `std::simd`（P1928R15）底层源码与性能边界的 C++ 工程师。
 
@@ -51,9 +51,9 @@ auto pipe = data
 深入阅读 LLVM libc++ `libcxx/include/ranges` [[1]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/libcxx/include/ranges)、`libcxx/include/__ranges/filter_view.h` [[2]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/libcxx/include/__ranges/filter_view.h) 与 GCC `libstdc++-v3/include/std/ranges` [[3]](https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc%2B%2B-v3/include/std/ranges)，有三项核心底层设计决定着日常写代码会不会踩坑：
 
 1. Sentinel（哨兵类型允许与迭代器不同）：经典 STL 要求 `begin()` 和 `end()` 返回完全相同的类型，导致处理 `\0` 结尾 C 字符串或 `take(N)` 计数截断时必须强行构造臃肿的伪尾迭代器。C++20 Ranges 解耦了迭代器 `I` 与哨兵 `S`：`take_view` 只需一个空结构体 `std::default_sentinel_t` 并在 `it == default_sentinel` 里判断内部剩余计数 `count_ == 0`，极大精简了状态与代码生成。
-2. 为什么不能把 `filter_view` 按 `const auto&` 传进函数再遍历：这是 C++20 新手踩中率最高的编译报错（Barry Revzin 对此曾做过经典剖析 [[20]](https://brevzin.github.io/c++/2020/07/06/ranges-const/)）。ISO C++ Ranges 概念铁律要求所有 `range::begin()` 必须满足均摊 O(1) 时间复杂度；而 `filter_view` 第一次调用 `begin()` 时必须向后扫描跳过所有不满足谓词的前缀元素（可能跳过几百万项）。为了确保二次调用 `begin()` 满足 O(1)，`filter_view` 内部自带一块缓存槽位（`__non_propagating_cache`）记下首个匹配迭代器，这导致 `filter_view::begin()` 被迫是非 `const` 成员函数。因此通用接收视图的泛型函数形参应当写转发引用 `std::ranges::input_range auto&& r`，而非 `const auto&`。
+2. 为什么不能把 `filter_view` 按 `const auto&` 传进函数再遍历：这是 C++20 新手踩中率最高的编译报错（Barry Revzin 对此曾做过经典剖析 [[20]](https://brevzin.github.io/c++/2020/07/06/ranges-const/)）。ISO C++ Ranges 概念硬约束要求所有 `range::begin()` 必须满足均摊 O(1) 时间复杂度；而 `filter_view` 第一次调用 `begin()` 时必须向后扫描跳过所有不满足谓词的前缀元素（可能跳过几百万项）。为了确保二次调用 `begin()` 满足 O(1)，`filter_view` 内部自带一块缓存槽位（`__non_propagating_cache`）记下首个匹配迭代器，这导致 `filter_view::begin()` 被迫是非 `const` 成员函数。因此通用接收视图的泛型函数形参应当写转发引用 `std::ranges::input_range auto&& r`，而非 `const auto&`。
 3. `borrowed_range` 与 `std::ranges::dangling` 编译期拦截悬垂（见 [[13]](https://en.cppreference.com/w/cpp/ranges/borrowed_range)）：当你不小心把一个临时右值容器丢进 `auto it = std::ranges::find(make_temp_vec(), 42);` 时，传统 `std::find` 会静默返回一个指向已销毁堆内存的悬垂迭代器引发 UAF；而 C++20 Ranges 会检查该容器是否满足 `std::ranges::borrowed_range`（如 `std::span`、`std::string_view` 满足，`std::vector` 不满足），不满足时故意返回一个不可解引用的占位类型 `std::ranges::dangling`，把隐蔽的运行期 UAF 提前转化成响亮的编译期报错。
-4. 投影参数（Projection）与定制点对象（CPO）：在经典 STL 中按结构体某个字段排序，必须手写冗长的 Lambda `[](const User& a, const User& b) { return a.score < b.score; }`；而 C++20 `<ranges>` 算法统一为所有比较与查找操作增加了投影形参，只需写一行 `std::ranges::sort(users, {}, &User::score)` 即可把成员指针或成员函数直接作为比较键（详见 Nicolai Josuttis 对 C++20 视图与投影的完整梳理 [[19]](https://www.cppstd20.com/)）。并且 `std::ranges::sort` 本身是一个带约束的函数对象（Niebloid / CPO），屏蔽了 ADL（见 [CPP-05](./05-templates-name-lookup-overload-adl.md)）意外劫持，同时在概念不满足时立刻输出简明诊断，彻底告别旧 STL 动辄百行的模板报错墙。
+4. 投影参数（Projection）与定制点对象（CPO）：在经典 STL 中按结构体某个字段排序，必须手写冗长的 Lambda `[](const User& a, const User& b) { return a.score < b.score; }`；而 C++20 `<ranges>` 算法统一为所有比较与查找操作增加了投影形参，只需写一行 `std::ranges::sort(users, {}, &User::score)` 即可把成员指针或成员函数直接作为比较键（详见 Nicolai Josuttis 对 C++20 视图与投影的完整梳理 [[19]](https://www.cppstd20.com/)）。并且 `std::ranges::sort` 本身是一个带约束的函数对象（Niebloid / CPO），屏蔽了 ADL（见 [CPP-05](./05-templates-name-lookup-overload-adl.md)）意外劫持，同时在概念不满足时立刻输出简明诊断，告别旧 STL 动辄百行的模板报错墙。
 
 ![C++20 Ranges 惰性管道（|）拉取求值时序：零中间物化与 Sentinels 哨兵终止](assets/19-ranges-views-span-simd-zero-abstraction/fig-02.svg)
 *图 19-02：`take_view`、`transform_view` 与 `filter_view` 按需拉取、缓存首命中迭代器与哨兵终止的执行时序。*
@@ -62,12 +62,12 @@ auto pipe = data
 
 ## 2. `std::span` 与 C++23 `std::mdspan`：把连续内存与多维步长写进类型系统
 
-### 2.1 16 B 动态 `span` 与 8 B 静态 `span`：彻底告别裸 `(ptr, len)`
+### 2.1 16 B 动态 `span` 与 8 B 静态 `span`：告别裸 `(ptr, len)`
 
 C++20 `std::span<T, Extent>` [[4]](https://en.cppreference.com/w/cpp/container/span)（`libcxx/include/span` [[14]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/libcxx/include/span)）是对任意连续内存序列（`std::vector`、`std::array`、原生 C 数组、甚至 PMR 缓冲区切片）的非拥有轻量视图：
 
 - 动态长度 `std::span<const float>`（默认 `Extent = std::dynamic_extent`）：仅包含一根 8 B 指针 + 一个 8 B 长度，合计 16 B，在 System V x86-64 ABI 下直接拆进两个寄存器（`rdi`、`rsi`）按值传递，比传 `const std::vector<float>&` 反而少了一层指针间接解引用（后者还要去读 `vector` 堆头里的 `begin`/`end`）。
-- 静态定长 `std::span<const float, 64>`：由于长度 `64` 已编译期固化在类型模板参数中，对象体内部连长度字段都彻底消除，尺寸缩减至纯 8 B 裸指针（`calc/19.py`），既给编译器提供了确定的循环展开趟数，又能在编译期拦截传错定长缓冲区的低级失误。
+- 静态定长 `std::span<const float, 64>`：由于长度 `64` 已编译期固化在类型模板参数中，对象体内部连长度字段都消除，尺寸缩减至纯 8 B 裸指针（`calc/19.py`），既给编译器提供了确定的循环展开趟数，又能在编译期拦截传错定长缓冲区的低级失误。
 
 ### 2.2 C++23 `std::mdspan` 与 16 倍矩阵步长缓存失配
 
@@ -115,7 +115,7 @@ C++20 首发 `<ranges>` 时最让开发者诟病的两点，一是缺少把惰�
 
 ## 3. 零开销抽象的四大泄漏边界与 C++26 `std::simd`
 
-### 3.1 什么时候 Ranges 并不是「免费午餐」
+### 3.1 什么时候 Ranges 并不是「零代价收益」
 
 任何高层抽象都有其生效半径，把 `<ranges>` 吹成「无论怎么写都和手写汇编一样快」是极其危险的误导。在真实生产工程中，有四类常见边界会让 Ranges 发生明显的抽象泄漏：
 
@@ -139,12 +139,12 @@ C++20 首发 `<ranges>` 时最让开发者诟病的两点，一是缺少把惰�
 
 ---
 
-## 4. 【公开事故】libc++ `mdspan`、Ranges 算法向量化与视图边界上游记录复盘
+## 4. 【公开记录】libc++ `mdspan`、Ranges 算法向量化与视图边界上游记录复盘
 
-【公开事故】标准库视图与泛型算法正处在高速迭代期，2026 年 LLVM libc++ 上游的三起公开记录从侧面展现了现代标准库在安全边界与性能优化上的持续攻坚：
+【公开记录】标准库视图与泛型算法正处在高速迭代期，2026 年 LLVM libc++ 上游的三起公开记录从侧面展现了现代标准库在安全边界与性能优化上的持续攻坚：
 
-1. `std::mdspan` 零尺寸维度触发边界算术溢出（`llvm/llvm-project#254196`，2026-12-18 [[8]](https://github.com/llvm/llvm-project/issues/254196)）：在构造包含 0 长度维度（例如 `0 × 4096` 空批次张量）的 `std::mdspan` 时，libc++ 内部布局映射计算所需跨度（`required_span_size`）未对 0 维度做妥善短路保护，触发整数算术溢出；上游于 2026 年 12 月专项修复，也提醒我们在 AI 与矩阵库里务必把 0 行/0 列空张量纳入 UBSan 单测边界。
-2. libc++ 为 `ranges::search` 与 `ranges::min/max/minmax` 补齐底层 SIMD 向量化加速（`llvm/llvm-project#250938` [[9]](https://github.com/llvm/llvm-project/issues/250938) 与 `#240381` [[10]](https://github.com/llvm/llvm-project/issues/240381)，2026-11/12）：此前不少性能基准发现 `std::ranges::min` / `ranges::search` 居然落后于老式 `std::min_element` / `std::search`，根因在于新算法家族尚未全面接入针对连续范围与分段迭代器的向量化特化路径；LLVM 23 周期连续补齐这些特化，让开发者升级标准库即可直接白嫖算法级加速。
+1. `std::mdspan` 零尺寸维度触发边界算术溢出（`llvm/llvm-project#254196`，2026-12-18 [[8]](https://github.com/llvm/llvm-project/issues/254196)）：在构造包含 0 长度维度（例如 `0 × 4096` 空批次张量）的 `std::mdspan` 时，libc++ 内部布局映射计算所需跨度（`required_span_size`）未对 0 维度做妥善短路保护，触发整数算术溢出；上游于 2026 年 12 月提交修复 PR（评审中），也提醒我们在数值与矩阵库里务必把 0 行/0 列空张量纳入 UBSan 单测边界。
+2. libc++ 为 `ranges::search` 与 `ranges::min/max/minmax` 补齐底层 SIMD 向量化加速（`llvm/llvm-project#250938` [[9]](https://github.com/llvm/llvm-project/issues/250938) 与 `#240381` [[10]](https://github.com/llvm/llvm-project/issues/240381)，2026-11/12）：此前不少性能基准发现 `std::ranges::min` / `ranges::search` 居然落后于老式 `std::min_element` / `std::search`，根因在于新算法家族尚未全面接入针对连续范围与分段迭代器的向量化特化路径；LLVM 社区在 2026 年底连续提交优化 PR（评审中）以补齐这些特化，合并落地后开发者升级标准库即可直接获得算法级向量化加速。
 3. `std::string_view` 配合 `views::drop` / `views::take` 缺失 `noexcept` 传播（`llvm/llvm-project#237594`，2026-10-31 [[11]](https://github.com/llvm/llvm-project/issues/237594)）：对不抛异常的轻量 `string_view` 叠用范围切片适配器时，泛型适配器声明未条件传播 `noexcept`，在追求零异常表开销的热路径中不如直接使用原生的 `string_view::substr` 或 `span::subspan`。
 
 ![libc++ Ranges、mdspan 与视图边界的三起真实上游缺陷与优化复盘（2026）](assets/19-ranges-views-span-simd-zero-abstraction/fig-07.svg)
@@ -173,15 +173,15 @@ C++20 首发 `<ranges>` 时最让开发者诟病的两点，一是缺少把惰�
 
 ## 6. 排障与调优清单（Runbook）
 
-- [ ] 用 `std::span<const T>` / `std::span<T>` 全面取代新代码里的 `(const T* ptr, size_t len)` 裸指针参数对，按值传参（16 B 双寄存器零开销），彻底消除长度与指针错配越界，并无缝兼容 `vector`、`array` 与栈缓冲区。
+- [ ] 用 `std::span<const T>` / `std::span<T>` 全面取代新代码里的 `(const T* ptr, size_t len)` 裸指针参数对，按值传参（16 B 双寄存器零开销），消除长度与指针错配越界，并无缝兼容 `vector`、`array` 与栈缓冲区。
 - [ ] 对已知编译期定长的块处理函数（如 64 B AES/哈希块、16 维特征向量）使用静态范围 `std::span<const std::byte, 64>`：尺寸缩至 8 B 纯指针且把长度校验提前到编译期。
 - [ ] 凡涉及「大数据集过滤 → 变换 → 截断前 N 条」的多步流式处理，改用 C++20/23 Ranges 惰性管道 + `std::ranges::to<std::vector>()`：消除几十 MiB 中间堆分配并借 `views::take` 斩获数千倍短路做功缩减。
-- [ ] 接收任意 Ranges 视图参数的泛型函数统一写转发引用 `std::ranges::range auto&& r`（不要死写 `const auto&`），避免传入带首元素缓存的 `views::filter` / `views::drop` 时编译失败。
+- [ ] 接收任意 Ranges 视图参数的泛型函数统一写转发引用 `std::ranges::range auto&& r`（不要写死 `const auto&`），避免传入带首元素缓存的 `views::filter` / `views::drop` 时编译失败。
 - [ ] 控制单条 Ranges 管道嵌套层数在 3–4 层以内；对处于核心热循环且要求满速 AVX2/NEON 的数值过滤，切勿盲目套用 `views::filter` 或 `views::join`，务必跑 `-Rpass-missed=loop-vectorize` 实测是否向量化，必要时改写为简洁连续 `span` 循环或 Highway / `std::simd`。
 - [ ] 在多维矩阵/张量遍历中，严格让最内层循环变量沿 `mdspan` 步长为 1 的连续维度推进（`layout_right` 最内层走最后一维列索引，`layout_left` 最内层走第一维行索引），杜绝跨步 4096 引发的 16 倍缓存行失配与 L1 组冲突。
 - [ ] 将 0 尺寸维度（`0 × N`、`N × 0` 空矩阵）和空 `span` 纳入所有张量/视图工具函数的 UBSan 单元测试用例，防止踩中类似 libc++ `#254196` 的布局算术边界溢出。
 - [ ] 对连续 `std::string_view` 或 `std::span` 做纯子切片截取时，优先直接调用成员方法 `.substr()` / `.subspan()` 而非叠一层 `views::drop | views::take`：保持 `noexcept`、零额外模板嵌套且类型仍为同款简洁视图（防 `#237594`）。
-- [ ] 使用 C++20 `std::ranges::sort(users, {}, &User::score)` 成员投影（Projection）替代冗长的手写比较 Lambda，同时在升级 LLVM 23 / GCC 16 后优先采用 `std::ranges::search`/`min`/`max` 享标准库级 SIMD 特化（`#250938`）。
+- [ ] 使用 C++20 `std::ranges::sort(users, {}, &User::score)` 成员投影（Projection）替代冗长的手写比较 Lambda，同时跟进上游 `#250938` / `#240381` 等 libc++ 向量化特化合并进度，在目标标准库支持后优先采用 `std::ranges::search`/`min`/`max`。
 - [ ] 对面向百万级数据的可独立并行计算，评估 C++17 并行执行策略 `std::execution::par_unseq`（Linux GCC 需链接 TBB [[17]](https://en.cppreference.com/w/cpp/algorithm/execution_policy_tag_t)）或显式任务分块 + `std::simd`，但切记在 `par_unseq` 谓词中严禁加 `std::mutex`（同一线程多 SIMD 通道交叉执行会导致自死锁）。
 
 ---
@@ -202,11 +202,11 @@ C++20 首发 `<ranges>` 时最让开发者诟病的两点，一是缺少把惰�
 
 [7] ISO C++26 Paper P1928R15 — `std::simd`: Data-Parallel Types. [https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p1928r15.html](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2025/p1928r15.html)
 
-[8] LLVM PR `#254196` — `[libc++][mdspan] Fix overflow for zero-sized extents` (2026). [https://github.com/llvm/llvm-project/issues/254196](https://github.com/llvm/llvm-project/issues/254196)
+[8] LLVM PR `#254196` — `[libc++][mdspan] Fix overflow for zero-sized extents` (2026, open). [https://github.com/llvm/llvm-project/issues/254196](https://github.com/llvm/llvm-project/issues/254196)
 
-[9] LLVM PR `#250938` — `[libc++] Optimize std::search and ranges::search` (2026). [https://github.com/llvm/llvm-project/issues/250938](https://github.com/llvm/llvm-project/issues/250938)
+[9] LLVM PR `#250938` — `[libc++] Optimize std::search and ranges::search` (2026, open). [https://github.com/llvm/llvm-project/issues/250938](https://github.com/llvm/llvm-project/issues/250938)
 
-[10] LLVM PR `#240381` — `[libc++] Optimize ranges::{min,max,minmax}` (2026). [https://github.com/llvm/llvm-project/issues/240381](https://github.com/llvm/llvm-project/issues/240381)
+[10] LLVM PR `#240381` — `[libc++] Optimize ranges::{min,max,minmax}` (2026, open). [https://github.com/llvm/llvm-project/issues/240381](https://github.com/llvm/llvm-project/issues/240381)
 
 [11] LLVM Issue `#237594` — `[libc++] Could views::drop and views::take on string_view be noexcept?` (2026). [https://github.com/llvm/llvm-project/issues/237594](https://github.com/llvm/llvm-project/issues/237594)
 

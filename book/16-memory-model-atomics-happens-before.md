@@ -13,7 +13,7 @@ C++11 由此诞生了影响整个现代系统编程界（被 Rust、Swift、LLVM
 1. x86-64 TSO 与 ARM64 弱序的物理真相：剖析 Store Buffer 如何导致乱序可见，用 `calc/16.py` 实算 1 亿次无竞争原子操作在 x86-64（`release` 0.6 ns vs `seq_cst` 6.5 ns，10.8 倍差）与 ARM64 LSE（`ldr`/`ldar`/`stlr`）上的真实硬件代价。
 2. Happens-Before 与六大 `memory_order` 全景映射：建立 `Synchronizes-With` → `Happens-Before` 的严格因果链，逐档拆解 `relaxed`、`acquire`/`release`、`acq_rel` 与 `seq_cst` 的汇编指令映射与适用场景。
 3. 伪共享（False Sharing）6.2 倍性能悬崖：量化两个相邻 `atomic<uint64_t>` 在同一 64 B 缓存行上的 MESI RFO 乒乓（2,800 ms vs `alignas(64)` 450 ms）。
-4. 无锁编程三大暗礁与 C++26 安全内存回收：拆穿 `compare_exchange_weak` 伪失败、ABA 问题、超宽 16 B+ 结构体静默退化全局锁池（LLVM `#73361`），以及 C++26 `<hazard_pointer>` 与 `<rcu>` 如何彻底解决 Lock-Free UAF。
+4. 无锁编程三大暗礁与 C++26 安全内存回收：拆穿 `compare_exchange_weak` 伪失败、ABA 问题、超宽 16 B+ 结构体静默退化全局锁池（LLVM `#73361`），以及 C++26 `<hazard_pointer>` 与 `<rcu>` 如何解决 Lock-Free UAF。
 5. 真实上游并发演进与缺陷复盘（LLVM `#73361`、`#231475` libc++ 非对称线程栅栏、`#255074` AMDGPU 细粒度 FP64 原子静默丢失）与工程选型决策树。
 
 ---
@@ -74,7 +74,7 @@ ISO C++ 定义了六种 `memory_order`，但其中 `memory_order_consume`（试�
 3. `memory_order_acq_rel`：专用于读-改-写原子操作（`fetch_sub`、`compare_exchange`），同时兼具获取与释放双向语义。典型用例：`shared_ptr` 递减引用计数归零前的同步（或者 `fetch_sub(release)` + 归零分支补 `atomic_thread_fence(acquire)`，即 libc++ 实测采用的高阶技巧）。
 4. `memory_order_seq_cst`（默认值）：在 `acq_rel` 之上再附加一条全局单一总序——所有线程观察到的全部 `seq_cst` 操作顺序完全一致，专门用于多变量交叉互锁协议（如 Dekker/Peterson 算法、Work-Stealing Deque 顶部/底部双索引竞态）。
 
-最后顺带立一条铁律：永远不要用 `volatile` 替代 `std::atomic`。在 C++ 中，`volatile` 仅针对内存映射 I/O（MMIO）硬件寄存器与信号处理函数，它既不保证操作原子性，也不插入任何跨核内存屏障，且多线程对非原子 `volatile` 读写依然是明确的数据竞争 UB。
+最后顺带立一条硬约束：永远不要用 `volatile` 替代 `std::atomic`。在 C++ 中，`volatile` 仅针对内存映射 I/O（MMIO）硬件寄存器与信号处理函数，它既不保证操作原子性，也不插入任何跨核内存屏障，且多线程对非原子 `volatile` 读写依然是明确的数据竞争 UB。
 
 ![C++ 六大 memory_order 语义强度与 x86-64 / ARM64 指令映射全表](assets/16-memory-model-atomics-happens-before/fig-03.svg)
 *图 16-03：`relaxed`、`acquire`/`release`、`acq_rel` 与 `seq_cst` 在 x86-64 TSO 与 ARM64 LSE 下的汇编指令映射表。*
@@ -111,9 +111,9 @@ struct alignas(64) GoodCounters {
 手写无锁（Lock-Free）数据结构是 C++ 并发里最容易「单元测试全绿、线上压测半小时必崩」的深水区，三大经典暗礁几乎人人必踩：
 
 1. `compare_exchange_weak` vs `compare_exchange_strong`：在 ARM64 早期 LL/SC（Load-Linked `ldxr` / Store-Conditional `stxr`）架构上，哪怕内存值根本没被别的线程修改，一次时钟中断或同缓存行抖动也会导致 `stxr` 偶发返回失败（Spurious Failure）。因此放在 `while (!head.compare_exchange_weak(...))` 重试循环里时优先用 `weak`（省去内层冗余重试）；而单次条件判定 `if (flag.compare_exchange_strong(...))` 必须用 `strong`。
-2. ABA 问题与安全内存回收（SMR，Safe Memory Reclamation）：设想一个无锁栈 `head -> A -> B`，线程 T1 刚读出 `head == A` 和 `A->next == B` 就被操作系统暂停；期间线程 T2 连续弹出 `A`、`B`，把 `B` `delete` 掉，又把地址恰好复用的 `A` 重新压回栈顶；此时 T1 苏醒执行 `CAS(head, A, B)`——由于栈顶指针依然等于 `A`，CAS 居然误判成功，把已经释放的悬垂地址 `B` 写成了新栈顶，瞬间引爆灾难性 UAF。
+2. ABA 问题与安全内存回收（SMR，Safe Memory Reclamation）：设想一个无锁栈 `head -> A -> B`，线程 T1 刚读出 `head == A` 和 `A->next == B` 就被操作系统暂停；期间线程 T2 连续弹出 `A`、`B`，把 `B` `delete` 掉，又把地址恰好复用的 `A` 重新压回栈顶；此时 T1 苏醒执行 `CAS(head, A, B)`——由于栈顶指针依然等于 `A`，CAS 居然误判成功，把已经释放的悬垂地址 `B` 写成了新栈顶，瞬间引发严重 UAF。
 3. 超宽结构体「假无锁」陷阱：`std::atomic<MyStruct>` 允许包裹任意平凡可拷贝类型，但 x86-64 原生只支持到 8 B（以及开启 `-mcx16` 时的 16 B `cmpxchg16b`；ARM64 LSE2 支持 16 B `casp`）。一旦 `sizeof(MyStruct) > 16`（或未开 `-mcx16`），编译器不会报错，而是静默将其退化为对外部 `libatomic` 运行时里一张全局哈希互斥锁表的加锁调用。不仅性能比普通 `std::mutex` 还差，而且常引发链接期缺符号错误（如下节 LLVM `#73361`）。凡是依赖真硬件无锁的声明，务必紧跟一行 `static_assert(std::atomic<T>::is_always_lock_free);`。
-4. 无锁并不等于无等待（Wait-Free），更不自动等于高吞吐：在 64 核同时对单一热点原子变量疯狂执行 CAS 自旋的极端高争抢场景下，63 个核的 CAS 全部失败重来，片上互连总线的缓存行失效风暴反而会让吞吐呈断崖式下跌；此时采用按核分片（Per-Core Sharding）、扁平合并（Flat Combining）或退回到带内核阻塞的 `futex` 同步原语（[CPP-17](./17-mutex-futex-condition-variable-latch.md)），往往比盲目无锁快出一个数量级。
+4. 无锁并不等于无等待（Wait-Free），更不自动等于高吞吐：在 64 核同时对单一热点原子变量疯狂执行 CAS 自旋的极端高争抢场景下，63 个核的 CAS 全部失败重来，片上互连总线的缓存行失效风暴反而会让吞吐呈急剧下降；此时采用按核分片（Per-Core Sharding）、扁平合并（Flat Combining）或退回到带内核阻塞的 `futex` 同步原语（[CPP-17](./17-mutex-futex-condition-variable-latch.md)），往往比盲目无锁快出一个数量级。
 
 ![无锁编程三大经典暗礁：CAS 伪失败（weak vs strong）、ABA 问题与内存安全回收](assets/16-memory-model-atomics-happens-before/fig-05.svg)
 *图 16-05：无锁栈在并发弹出与地址复用下触发 ABA 悬垂指针的完整时序，以及 Tagged Pointer + C++26 Hazard/RCU 解法。*
@@ -121,7 +121,7 @@ struct alignas(64) GoodCounters {
 ![非对齐/超宽原子（如 16 B 结构体）静默退化为全局互斥锁池的隐藏坑](assets/16-memory-model-atomics-happens-before/fig-06.svg)
 *图 16-06：1–8 B、16 B（`-mcx16` / `casp`）与 >16 B `std::atomic<T>` 的硬件无锁支持与静默全局锁退化对比。*
 
-### 3.2 C++26 `<hazard_pointer>` 与 `<rcu>` 终结十年手搓时代
+### 3.2 C++26 `<hazard_pointer>` 与 `<rcu>` 终结十年手写时代
 
 为了彻底根治无锁数据结构的 ABA 与安全内存回收难题，ISO C++26 正式将工业界验证了二十年的两套延迟回收机制纳入标准库：
 
@@ -132,18 +132,18 @@ struct alignas(64) GoodCounters {
 
 ---
 
-## 4. 【公开事故】`libatomic`、非对称栅栏与异构 GPU 原子的三起上游记录
+## 4. 【公开记录】`libatomic`、非对称栅栏与异构 GPU 原子的三起上游记录
 
-【公开事故】围绕 C++ 原子原语与底层硬件的对接，LLVM 社区近年留下了三起覆盖工具链链接、内核加速与异构计算边界的典型真实记录：
+【公开记录】围绕 C++ 原子原语与底层硬件的对接，LLVM 社区近年留下了三起覆盖工具链链接、内核加速与异构计算边界的典型真实记录：
 
 1. Clang 默认不自动链接 `libatomic` 导致 16 B 原子符号未定义（`llvm/llvm-project#73361`，2023-11-24 [[7]](https://github.com/llvm/llvm-project/issues/73361)）：开发者在跨架构或未显式传入 `-mcx16` 的 x86-64 目标上使用 16 B `std::atomic<Pair>`，编译完全通过，链接时却突然爆出 `undefined reference to __atomic_load_16`——因为 Clang 驱动默认不自动追加 `-latomic`，迫使工程团队要么显式补齐 `-mcx16`（启用硬件 `cmpxchg16b`），要么显式链接 `-latomic`。
-2. libc++ 引入内部非对称线程栅栏加速读多写少原语（`llvm/llvm-project#231475`，2026-10-13 [[8]](https://github.com/llvm/llvm-project/issues/231475)）：libc++ 上游在 2026 年 10 月正式合入基于操作系统 `sys_membarrier` [[15]](https://man7.org/linux/man-pages/man2/membarrier.2.html) 的内部非对称线程栅栏辅助设施——将读多写少临界区中原本每次读都要付出的硬件内存屏障，整体转移为低频写侧的一次内核级 IPI 全局同步，让读侧退化为纯粹的编译器屏障（0 硬件开销），这正是现代 RCU 与高性能并发库的核心底层武器。
+2. libc++ 引入内部非对称线程栅栏加速读多写少原语（`llvm/llvm-project#231475`，2026-10-13 [[8]](https://github.com/llvm/llvm-project/issues/231475)）：libc++ 上游在 2026 年 10 月提交了基于操作系统 `sys_membarrier` [[15]](https://man7.org/linux/man-pages/man2/membarrier.2.html) 的内部非对称线程栅栏辅助设施 PR（评审中）——将读多写少临界区中原本每次读都要付出的硬件内存屏障，整体转移为低频写侧的一次内核级 IPI 全局同步，让读侧退化为纯粹的编译器屏障（0 硬件开销），这正是现代 RCU 与高性能并发库的核心底层武器。
 3. 预编译 AMDGPU 原子库误带粗粒度元数据静默丢弃 FP64 原子（`llvm/llvm-project#255074`，2026-12-22 [[9]](https://github.com/llvm/llvm-project/issues/255074)）：2026 年 12 月下旬披露，预编译的 AMDGPU `libclc`/`libspirv` 原子内置函数硬编码了 `!amdgpu.no.fine.grained.memory` 元数据，导致运行在 `gfx90a` 托管/细粒度共享内存上的双精度浮点原子操作被硬件静默丢弃——揭示出在 CPU+GPU 异构并发时代，内存模型契约正从多核 CPU 延伸向全域异构系统范围（System-Scope Atomics）。
 
 ![原子操作、ARM64 与 GPU/libc++ 内存模型的三起真实上游缺陷与演进复盘](assets/16-memory-model-atomics-happens-before/fig-07.svg)
 *图 16-07：LLVM `#73361`、`#231475` 与 `#255074` 三起原子原语与异构内存模型真实上游记录复盘。*
 
-工程日常选择内存序与排查并发数据竞争，严格遵循四步决策树即可远离 99% 的隐蔽坑：独立指标统计用 `relaxed + alignas(64)`；生产者-消费者单向发布严格配对 `release`/`acquire`；涉及多变量全局总序或跨 ARM64 迁移先保默认 `seq_cst` 并全量跑 TSan [[13]](https://clang.llvm.org/docs/ThreadSanitizer.html) 与 ARM64 实机压测；普通临界区先用 `std::mutex` 或分片锁，切勿在未验证瓶颈前盲目手搓无锁结构。
+工程日常选择内存序与排查并发数据竞争，严格遵循四步决策树即可远离 99% 的隐蔽坑：独立指标统计用 `relaxed + alignas(64)`；生产者-消费者单向发布严格配对 `release`/`acquire`；涉及多变量全局总序或跨 ARM64 迁移先保默认 `seq_cst` 并全量跑 TSan [[13]](https://clang.llvm.org/docs/ThreadSanitizer.html) 与 ARM64 实机压测；普通临界区先用 `std::mutex` 或分片锁，切勿在未验证瓶颈前盲目手写无锁结构。
 
 ![C++ 原子内存序选型与并发异常排查树](assets/16-memory-model-atomics-happens-before/fig-08.svg)
 *图 16-08：覆盖 `relaxed`、`release/acquire`、`seq_cst` 与 `std::mutex` 权衡的四步内存序决策树。*
@@ -175,7 +175,7 @@ struct alignas(64) GoodCounters {
 - [ ] 严禁在无成熟内存回收机制（Tagged Pointer + Hazard Pointers / RCU / Epoch-Based Reclamation）的前提下直接对并发无锁链表/栈节点调用 `delete`：优先复用 Folly、Abseil、Boost.Lockfree 或 C++26 `<hazard_pointer>`/`<rcu>` 标准设施。
 - [ ] 注意 `std::atomic` 的复合运算陷阱：`a = a + 1;` 是两次独立的原子读与原子写（非原子递增），必须写 `a.fetch_add(1, order)` 或 `++a`；同理，同时读两个独立原子变量并不具备整体原子快照语义。
 - [ ] 在 ARM64 服务器（Graviton2/3/4、鲲鹏等）构建 C++ 服务时，显式启用 `-march=armv8.2-a`（含 ARMv8.1 LSE 大系统扩展），让 `fetch_add`/`CAS` 生成单条无循环 `ldaddal`/`casal` 硬件指令，多核高争抢下吞吐往往较老式 LL/SC 提升 2–5 倍。
-- [ ] 对极其关键的无锁状态机或自旋原语，借助模型检测工具（如 CDSChecker [[17]](http://plrg.ics.uci.edu/c11tester/) 或 GenMC [[18]](https://plv.mpi-sws.org/genmc/)）穷举所有合法 C++11 弱内存序交错路径，在上线前用形式化验证彻底消灭百万分之一概率的幽灵竞态。
+- [ ] 对极其关键的无锁状态机或自旋原语，借助模型检测工具（如 CDSChecker [[17]](http://plrg.ics.uci.edu/c11tester/) 或 GenMC [[18]](https://plv.mpi-sws.org/genmc/)）穷举所有合法 C++11 弱内存序交错路径，在上线前用形式化验证消除百万分之一概率的幽灵竞态。
 
 ---
 
@@ -195,7 +195,7 @@ struct alignas(64) GoodCounters {
 
 [7] LLVM Issue `#73361` — `clang does not automatically link atomic builtins (libatomic)` (2023). [https://github.com/llvm/llvm-project/issues/73361](https://github.com/llvm/llvm-project/issues/73361)
 
-[8] LLVM PR `#231475` — `[libc++] Add an internal asymmetric thread fence helper` (2026). [https://github.com/llvm/llvm-project/issues/231475](https://github.com/llvm/llvm-project/issues/231475)
+[8] LLVM PR `#231475` — `[libc++] Add an internal asymmetric thread fence helper` (2026, open). [https://github.com/llvm/llvm-project/issues/231475](https://github.com/llvm/llvm-project/issues/231475)
 
 [9] LLVM Issue `#255074` — `[libclc][AMDGPU] Precompiled AMDGPU libclc/libspirv atomic builtins bake !amdgpu.no.fine.grained.memory, silently dropping FP64 atomics on gfx90a` (2026). [https://github.com/llvm/llvm-project/issues/255074](https://github.com/llvm/llvm-project/issues/255074)
 

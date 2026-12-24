@@ -25,7 +25,7 @@
     {
       "id": "o_decl",
       "kind": "recommend",
-      "label": "按 ISO [stmt.ambig] 强制判为函数声明（Most Vexing Parse！）",
+      "label": "按 ISO [stmt.ambig] 强制判为函数声明（Most Vexing Parse）",
       "detail": "T x(Y()); 被判为「返回 T、接受函数指针 Y(*)() 的函数声明 x」，触发 -Wvexing-parse",
       "tone": "rose"
     },

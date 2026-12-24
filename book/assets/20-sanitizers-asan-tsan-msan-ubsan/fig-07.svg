@@ -42,8 +42,8 @@
 <text x="46.0" y="300.0" font-size="11" fill="#5C6378">测</text>
 <rect x="46.0" y="305.0" width="77.4" height="18" rx="9" fill="#DBEAFE" stroke="#2563EB" stroke-width="1"/><text x="84.7" y="317.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E3A8A">锁序图回归</text>
 <path d="M 224.7 251.2 C 224.6 277.7, 224.6 305.3, 224.6 331.9" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
-<text x="235.0" y="266.0" font-size="12.2" fill="#2B2D42">上游复活 TSan 内置的独立死锁检测器（</text>
-<text x="235.0" y="284.0" font-size="12.2" fill="#2B2D42">detect_deadlocks=1）</text>
+<text x="235.0" y="266.0" font-size="12.2" fill="#2B2D42">上游提交 PR 尝试恢复 TSan 独立死锁检测</text>
+<text x="235.0" y="284.0" font-size="12.2" fill="#2B2D42">器（配合 detect_deadlocks=1）</text>
 <path d="M 526.2 251.1 C 526.6 277.7, 526.0 305.3, 526.2 331.9" fill="none" stroke="#E5DFD3" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" opacity="1.0"/>
 <text x="536.7" y="266.0" font-size="12.2" fill="#2B2D42">维护动态有向锁获取顺序图，即使运行期未</text>
 <text x="536.7" y="284.0" font-size="12.2" fill="#2B2D42">实际撞死锁也能提前预警 AB-BA 环</text>

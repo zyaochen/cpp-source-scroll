@@ -59,7 +59,7 @@ int encode(const Packet& p) { return internal_helper(p.id); }
 
 1. 全局模块片段（`module;`）：专门用来过渡性地 `#include` 传统 C 头文件或带宏的第三方老库，编译器保证这些头里声明的实体依然归属「全局模块（Global Module）」，保持原有的 C/Itanium 修饰名。
 2. `export` 导出面：只有显式标了 `export` 的类、函数、命名空间或 `export import` 的子分区才对外部 `import` 可见（注意：外部代码虽然看不见未导出类型的名字，但若某个导出函数返回了未导出类型，外部依然可以通过 `auto` 持有并调用其成员——即「不可见但可达，Reachable」语义）。
-3. 模块内未导出声明与模块实现单元（`module net.codec;` 无 `export`）：对外部名称查找完全隐藏，彻底告别为了藏细节而发明的 `namespace detail`。
+3. 模块内未导出声明与模块实现单元（`module net.codec;` 无 `export`）：对外部名称查找完全隐藏，告别为了藏细节而发明的 `namespace detail`。
 4. 私有模块片段（`module :private;`）：允许单文件模块把纯实现体隔离在文件尾部，修改该段内容理论上不影响模块对外接口哈希。
 
 ![C++20 模块接口单元四段解剖：全局模块片段、导出面、实现与私有片段](assets/08-modules-bmi-pch-build-scalability/fig-02.svg)
@@ -86,7 +86,7 @@ C++20 模块对底层链接模型带来了一场静默却深远的革命：强�
 
 ### 2.2 Clang Reduced BMI（`ASTWriter.cpp:3236, 4644`）源码裁剪术
 
-为了彻底斩断这场级联重编噩梦，LLVM 团队在 Clang 18–23 中实现了 Reduced BMI（精简模块接口，通过 `-fmodule-output` 单步同时产出 `.pcm` 与 `.o` 或两阶段生成 [[6]](https://clang.llvm.org/docs/StandardCPlusPlusModules.html)）。翻开 LLVM 23.1.8 `clang/lib/Serialization/ASTWriter.cpp` [[2]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/lib/Serialization/ASTWriter.cpp) 行 3236、3459–3473、4644–4738，可以看到 `GeneratingReducedBMI` 标志如何大刀阔斧做 AST 剪枝：
+为了切断这场级联重编难题，LLVM 团队在 Clang 18–23 中实现了 Reduced BMI（精简模块接口，通过 `-fmodule-output` 单步同时产出 `.pcm` 与 `.o` 或两阶段生成 [[6]](https://clang.llvm.org/docs/StandardCPlusPlusModules.html)）。翻开 LLVM 23.1.8 `clang/lib/Serialization/ASTWriter.cpp` [[2]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/lib/Serialization/ASTWriter.cpp) 行 3236、3459–3473、4644–4738，可以看到 `GeneratingReducedBMI` 标志如何大刀阔斧做 AST 剪枝：
 
 ```cpp
 // clang/lib/Serialization/ASTWriter.cpp:3459, 4738 (LLVM 23.1.8, 节选)
@@ -116,7 +116,7 @@ if (GeneratingReducedBMI && isLookupResultNotInteresting(*this, Result))
 
 传统 `#include` 时代，构建系统不需要在编译之前知道头文件依赖顺序——所有 `.cpp` 文件从第 0 秒开始就可以 100% 并发启动，编译器顺便用 `-MD -MF` 在编译后写出 `.d` 供下次增量构建参考。
 
-但 C++20 模块彻底打破了这个前提：如果 `b.cpp` 写了 `import foo;`，构建系统必须在启动 `b.cpp` 编译之前，先把 `export module foo;` 所在的 `.cppm` 编译出 `foo.pcm`。更麻烦的是，模块名 `foo` 与物理文件名没有任何强制对应关系（`foo` 可以定义在 `net_core.cppm` 里），构建系统光看目录列表根本画不出有向无环图（DAG）。
+但 C++20 模块打破了这个前提：如果 `b.cpp` 写了 `import foo;`，构建系统必须在启动 `b.cpp` 编译之前，先把 `export module foo;` 所在的 `.cppm` 编译出 `foo.pcm`。更麻烦的是，模块名 `foo` 与物理文件名没有任何强制对应关系（`foo` 可以定义在 `net_core.cppm` 里），构建系统光看目录列表根本画不出有向无环图（DAG）。
 
 为此 ISO C++ SG15 工具组制定了 P1689R5 依赖描述格式标准 [[8]](https://www.open-std.org/jtc1/sc22/wg21/docs/papers/2022/p1689r5.pdf)，配合 Ninja 的 `dyndep`（动态依赖边）特性与 CMake 3.28+ `FILE_SET CXX_MODULES` [[9]](https://cmake.org/cmake/help/latest/manual/cmake-cxxmodules.7.html) 形成了标准的两阶段构建流水线：
 
@@ -132,7 +132,7 @@ if (GeneratingReducedBMI && isLookupResultNotInteresting(*this, Result))
 
 - PCH 预编译头：改造成本最低，但每 TU 仅能挂 1 个 PCH，且无宏隔离、任意 `-D` 宏变化整张缓存报废。
 - Header Units（`import <vector>;`）：C++20 本想作为过渡桥梁，但它既允许向外导出宏、又极度敏感于 `-I` / `-D` 标志组合，构建图复杂度远超命名模块，社区实践已普遍建议跳过 Header Units，直接采用 `import std;` + Named Modules。
-- Named Modules（命名模块）：终极正解——彻底宏隔离、自由组合、Reduced BMI 零级联重编，唯一前提是现代构建工具链就绪（CMake 3.28+ / Ninja 1.11+ / Bazel）。
+- Named Modules（命名模块）：最终正解——彻底宏隔离、自由组合、Reduced BMI 零级联重编，唯一前提是现代构建工具链就绪（CMake 3.28+ / Ninja 1.11+ / Bazel）。
 - Unity / Jumbo Build：把多个 `.cpp` 拼成一个大翻译单元合并编译，在老旧大仓短期压低全量编译耗时极为有效，但会破坏精细增量构建并暴露匿名命名空间与静态函数同名冲突。
 
 ![PCH 预编译头、Header Units 与 Named Modules 四维架构对照](assets/08-modules-bmi-pch-build-scalability/fig-05.svg)
@@ -146,18 +146,18 @@ if (GeneratingReducedBMI && isLookupResultNotInteresting(*this, Result))
 
 相比传统预编译头（PCH [[19]](https://clang.llvm.org/docs/PCHInternals.html)）把整个预处理器状态线性打包成单一巨型快照、且每 TU 只能挂接一份的僵化限制，模块搭配 Ninja `dyndep` [[20]](https://ninja-build.org/manual.html) 实现了真正可自由组合的细粒度二进制接口图：标准库 `std`、网络库 `net`、日志库 `log` 各自生成独立的轻量 BMI，按需组合导入而不必为每种编译宏组合维护多份巨型 PCH。
 
-## 4. 【公开事故】Clang 23.x 真实上游模块缺陷复盘与大仓迁移决策
+## 4. 【公开记录】Clang 23.x 真实上游模块缺陷复盘与大仓迁移决策
 
-【公开事故】C++20 模块是编译器前端最复杂的子系统之一，直到 2026 年底，LLVM 23.x 上游仍在集中收口一系列真实的生产落地缺陷：
+【公开记录】C++20 模块是编译器前端最复杂的子系统之一，直到 2026 年底，LLVM 23.x 上游仍在集中收口一系列真实的生产落地缺陷：
 
 1. Reduced BMI 裁剪过度丢失已解析的 `operator delete` 导致前端崩溃（`llvm/llvm-project#231589`，2026-10-13 [[11]](https://github.com/llvm/llvm-project/issues/231589)）：在 Windows MS ABI 下开启 Reduced BMI 导出带析构函数的类时，AST 裁剪路径意外剥离了类析构所需的已解析 `operator delete` 声明，导致消费者导入时 Clang 前端直接崩溃。这说明 Reduced BMI 的可达性图分析属于极高精密工程，升级工具链前必须在全量回归矩阵里验证复杂继承、自定义 `operator new/delete` 与跨模块析构路径。
 2. `-gmodules` 叠加 C++20 命名模块直接破坏 LLDB 调试体验（`llvm/llvm-project#243801`，2026-11-18 [[12]](https://github.com/llvm/llvm-project/issues/243801)）：许多苹果/macOS 或老 Clang 工程历史上默认开着 `-gmodules`（为传统 Clang Header Modules 生成 DWARF 类型索引）；一旦迁移到 C++20 命名模块却忘了关闭 `-gmodules`，生成的调试信息索引与 C++20 PCM 冲突，导致 LLDB 加载进程后完全无法展开变量与类成员类型。正确做法是迁移至 C++20 模块时明确移除 `-gmodules`，统一改用标准 DWARF5 或 Split DWARF（`-gsplit-dwarf`）。
-3. 畸形模块声明静默吞码与 23.x 析构成员触达回溯修复（`llvm/llvm-project#245098`，2026-11-23 [[13]](https://github.com/llvm/llvm-project/issues/245098) & `#254032`，2026-12-18 [[14]](https://github.com/llvm/llvm-project/issues/254032)）：前者记录了写错模块前导语法时 Clang 未报错却把后续源码静默忽略的危险解析边界；后者则是 LLVM `release/23.x` 分支在 2026 年 12 月紧急合入的回归修复——确保在模块懒反序列化析构函数时正确触达并加载所有类成员定义，避免链接期或代码生成期丢失子对象析构。
+3. 畸形模块声明静默吞码与 23.x 析构成员触达回溯修复（`llvm/llvm-project#245098`，2026-11-23 [[13]](https://github.com/llvm/llvm-project/issues/245098) & `#254032`，2026-12-18 [[14]](https://github.com/llvm/llvm-project/issues/254032)）：前者记录了写错模块前导语法时 Clang 未报错却把后续源码静默忽略的危险解析边界；后者则是 LLVM `release/23.x` 分支在 2026 年 12 月提交的回归修复回溯 PR（对应 `#248767`，评审中）——确保在模块懒反序列化析构函数时正确触达并加载所有类成员定义，避免链接期或代码生成期丢失子对象析构。
 
 ![Clang 23.x 围绕 C++20 模块的三起真实上游缺陷复盘](assets/08-modules-bmi-pch-build-scalability/fig-07.svg)
-*图 08-07：LLVM `#231589`、`#243801` 与 `#245098`/`#254032` 三起 2026 年底真实模块缺陷的根因与工程防线对照。*
+*图 08-07：LLVM `#231589`、`#243801` 与 `#245098`/`#254032` 三起 2026 年底真实模块缺陷的根因与工程对策对照。*
 
-面对百万行存量老代码，最忌讳「立项停产半年全仓改模块」。最稳健的渐进式演进路径分三步走：先升级构建系统支持 P1689 并把头文件里的宏耦合与循环依赖清理干净；接着在新服务和底层无宏公共库中优先启用 `import std;` + Clang Reduced BMI 命名模块，绕开 Header Units；最后对强依赖外部宏头的老组件，用 Global Module Fragment（`module;`）做封装壳，逐模块稳步收割构建加速红利。
+面对百万行存量老代码，最忌讳「立项停产半年全仓改模块」。最稳健的渐进式演进路径分三步走：先升级构建系统支持 P1689 并把头文件里的宏耦合与循环依赖清理干净；接着在新服务和底层无宏公共库中优先启用 `import std;` + Clang Reduced BMI 命名模块，绕开 Header Units；最后对强依赖外部宏头的老组件，用 Global Module Fragment（`module;`）做封装壳，逐模块逐步获得构建加速收益。
 
 ![存量大型 C++ 仓库演进到 C++20 模块的渐进式迁移决策树](assets/08-modules-bmi-pch-build-scalability/fig-08.svg)
 *图 08-08：按构建系统就绪度、宏耦合度与 `import std;` 收益评估的存量 C++ 大仓模块化迁移决策树。*
@@ -168,9 +168,9 @@ if (GeneratingReducedBMI && isLookupResultNotInteresting(*this, Result))
 
 把 1972 年至今的 C++ 构建模型演进拉成一条时间轴：
 
-1. 1972–2000s（文本 `#include` + PCH 补丁）：C 预处理器在早期小项目上简单可靠，但随着 STL 与 Boost 动辄数十万行模板头文件爆发，O(N×M) 重复解析彻底演变成工程生产力瓶颈，PCH 只能治标。
+1. 1972–2000s（文本 `#include` + PCH 补丁）：C 预处理器在早期小项目上简单可靠，但随着 STL 与 Boost 动辄数十万行模板头文件爆发，O(N×M) 重复解析演变为工程生产力瓶颈，PCH 只能治标。
 2. 2012–2019（Clang Header Modules 与 Modules TS 实验）：大型科技公司率先在内部验证了二进制 AST 序列化模块能把百万行仓构建压降数倍，同时暴露了宏导出与各编译器不统一的痛点。
-3. C++20（Named Modules + P1689R5）：ISO 标准彻底告别宏导出，确立强模块所有权、分区、私有片段与构建系统动态扫描协议。
+3. C++20（Named Modules + P1689R5）：ISO 标准告别宏导出，确立强模块所有权、分区、私有片段与构建系统动态扫描协议。
 4. C++23 / 26（`import std;` + Reduced BMI 默认化）：C++23 P2465R3 把占前端解析大头的标准库一次性模块化；LLVM 23 与 GCC 16 通过 Reduced BMI 与 CMI 增量优化把「改实现零级联重编」变成现实，C++ 终于在半个世纪后拥有了不输 Rust crate / Go package 的现代编译抽象。
 
 ![C++ 编译模块化演进：从 1972 C 预处理器文本包含到 Reduced BMI 与 import std](assets/08-modules-bmi-pch-build-scalability/fig-09.svg)
@@ -180,7 +180,7 @@ if (GeneratingReducedBMI && isLookupResultNotInteresting(*this, Result))
 
 ## 6. 排障与调优清单（Runbook）
 
-- [ ] 优先落地 C++23 `import std;` 收割最大免改造红利：在 CMake 3.30+ / Clang 23 + libc++ 或 GCC 16 + libstdc++ 环境下启用 `CMAKE_EXPERIMENTAL_CXX_IMPORT_STD` / 标准库模块支持，单这一项即可把数百个 TU 的标准库重复解析压降一到两个数量级，且完全跳过脆弱的 Header Units。
+- [ ] 优先落地 C++23 `import std;` 获得低改造成本收益：在 CMake 3.30+ / Clang 23 + libc++ 或 GCC 16 + libstdc++ 环境下启用 `CMAKE_EXPERIMENTAL_CXX_IMPORT_STD` / 标准库模块支持，单这一项即可把数百个 TU 的标准库重复解析压降一到两个数量级，且完全跳过脆弱的 Header Units。
 - [ ] 在 Clang 下默认开启 Reduced BMI + `restat` 斩断级联重编：配合 `-fmodule-output`（或两阶段 Reduced BMI 编译）与 Ninja 的 `restat = 1`，验证修改 `.cppm` 非内联函数体时，生成的 `.pcm` 字节哈希不变、下游消费者 TU 重编数为 0。
 - [ ] 所有遗留 `#include` 必须严守 Global Module Fragment（`module;`）：排查跨库链接报 `_ZW...` 修饰名 `undefined reference` 时，立刻检查是否不小心把 `#include <third_party.h>` 写在了 `export module` 声明之后导致第三方符号被错加模块前缀。
 - [ ] C++20 模块工程明确禁用 `-gmodules`，统一改用 DWARF5 / Split DWARF：避免踩中 LLVM `#243801` 引发 LLDB 无法解析模块内类型信息的调试断裂问题。
@@ -188,7 +188,7 @@ if (GeneratingReducedBMI && isLookupResultNotInteresting(*this, Result))
 - [ ] 构建缓存键必须完整纳入影响 BMI 的 ABI 与语言标志：接入 ccache / sccache / Bazel 远端缓存时，把编译器精确版本号、`-std=`、`-stdlib=`、目标三元组及关键 `-D` 宏纳入 `.pcm` 缓存键，防止错拿不匹配 BMI 引发静默 AST 崩溃。
 - [ ] 紧跟 LLVM 23.1.x 维护版本并覆盖模块析构回归用例：对于导出带自定义析构与 `operator delete` 类的模块，在 CI 中覆盖跨模块构造/析构/异常展开测试，避开早期 Reduced BMI 裁剪遗漏（`#231589`、`#254032`）。
 - [ ] 用 `clang-scan-deps --format=p1689` 离线排障模块循环依赖：遇到构建系统报模块依赖环或找不到模块映射时，直接手动对可疑 `.cppm` 跑 `clang-scan-deps` 检查输出的 JSON `provides` 与 `requires` 列表，快速定位隐蔽循环 `import` 或拼错的模块声明（防范 `#245098`）。
-- [ ] 合理使用模块分区（`export module foo:part;`）替代超大型单文件模块：把超过千行接口的巨无霸模块拆分为逻辑正交的内部/导出分区，既保持对外单一 `import foo;` 入口，又把模块内部编译并发度与增量粒度做到最优。
+- [ ] 合理使用模块分区（`export module foo:part;`）替代超大型单文件模块：把超过千行接口的超大型模块拆分为逻辑正交的内部/导出分区，既保持对外单一 `import foo;` 入口，又把模块内部编译并发度与增量粒度做到最优。
 - [ ] 老仓暂未具备 P1689 工具链时先用 IWYU + PCH + `extern template` 止血：用 `include-what-you-use` 剥离传递冗余包含、用前向声明切断头文件耦合、用 `-ftime-trace` 精准治理最重的 10 个头文件，为未来平滑迁移到 Named Modules 扫清地基。
 
 ---
@@ -221,7 +221,7 @@ if (GeneratingReducedBMI && isLookupResultNotInteresting(*this, Result))
 
 [13] LLVM Issue `#245098` — `[Clang][C++20 Modules] Malformed module declarations are silently accepted and subsequent code is ignored` (2026). [https://github.com/llvm/llvm-project/issues/245098](https://github.com/llvm/llvm-project/issues/245098)
 
-[14] LLVM PR `#254032` — `release/23.x: [C++20] [Modules] Touch members for dtor` (2026). [https://github.com/llvm/llvm-project/issues/254032](https://github.com/llvm/llvm-project/issues/254032)
+[14] LLVM PR `#254032` — `release/23.x: [C++20] [Modules] Touch members for dtor (#248767)` (2026, open). [https://github.com/llvm/llvm-project/issues/254032](https://github.com/llvm/llvm-project/issues/254032)
 
 [15] LLVM Project (`llvmorg-23.1.8`) — `clang/include/clang/Serialization/ASTWriter.h` (Module interface writing flags). [https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/include/clang/Serialization/ASTWriter.h](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/clang/include/clang/Serialization/ASTWriter.h)
 

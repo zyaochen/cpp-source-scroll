@@ -18,7 +18,7 @@
       "badge": "缓存元数据膨胀",
       "tone": "blue",
       "cells": [
-        "空闲核心或零溢出场景下提前扩容 Per-CPU Slab 并分配元数据",
+        "上游 PR 指出空闲核心或零溢出下提前扩容 Per-CPU Slab 并分配元数据",
         "ShouldResizeSlab 未要求非零溢出且 resize 元数据非按需惰性分配",
         "定期跟进 tcmalloc 版本并监控 Per-CPU Slab 占用与溢出率"
       ]

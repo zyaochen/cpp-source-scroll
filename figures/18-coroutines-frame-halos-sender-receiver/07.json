@@ -42,7 +42,7 @@
       "cells": [
         "开启 SamplePGO/AutoFDO 优化 C++20 协程代码时画像匹配错误",
         "协程被拆分为 ramp/resume/destroy 多个克隆函数后样本映射未对齐",
-        "升级 LLVM 23+ 修复后再为重度协程服务全面铺开 AutoFDO"
+        "确认上游 #253817 修复落地后再为重度协程服务全面铺开 AutoFDO"
       ]
     }
   ],

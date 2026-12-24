@@ -29,7 +29,7 @@
       "badge": "锁序图回归",
       "tone": "blue",
       "cells": [
-        "上游复活 TSan 内置的独立死锁检测器（detect_deadlocks=1）",
+        "上游提交 PR 尝试恢复 TSan 独立死锁检测器（配合 detect_deadlocks=1）",
         "维护动态有向锁获取顺序图，即使运行期未实际撞死锁也能提前预警 AB-BA 环",
         "CI 夜间并发套件开启 TSAN_OPTIONS=detect_deadlocks=1 提前捕环"
       ]

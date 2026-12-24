@@ -81,5 +81,5 @@
       ]
     }
   ],
-  "note": "libstdc++ stl_deque.h:90 注释明言修改 512 会破坏二进制兼容；sizeof(T)>=512 时退化为每块仅 1 个元素！"
+  "note": "libstdc++ stl_deque.h:90 注释明言修改 512 会破坏二进制兼容；sizeof(T)>=512 时退化为每块仅 1 个元素"
 }

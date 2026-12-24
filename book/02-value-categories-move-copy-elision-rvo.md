@@ -6,7 +6,7 @@
 
 ## 导读
 
-在 C++98 时代，「按值返回大对象」几乎等同于性能事故：构造局部对象、拷贝到临时返回值、再拷贝到调用方接收变量，最后连跑两次析构。为此工程代码被迫充斥着 `bool build_result(Result* out)` 这类反直觉的出参指针。C++11 带来了右值引用与移动语义，C++17 通过 P0135R1 彻底改写了 `prvalue` 的底层定义并确立强制拷贝省略，C++23 又借助 P2266R3 统一了 `return` 语句的隐式移动规则。
+在 C++98 时代，「按值返回大对象」几乎等同于性能事故：构造局部对象、拷贝到临时返回值、再拷贝到调用方接收变量，最后连跑两次析构。为此工程代码被迫充斥着 `bool build_result(Result* out)` 这类反直觉的出参指针。C++11 带来了右值引用与移动语义，C++17 通过 P0135R1 改写了 `prvalue` 的底层定义并确立强制拷贝省略，C++23 又借助 P2266R3 统一了 `return` 语句的隐式移动规则。
 
 然而，把源码放进 Clang/LLVM 23.1.8（`8bd1f7f0e7`）与 GCC 16.2.0（`78d4ac73dd`）的语义分析（Sema）与代码生成（CodeGen）阶段审视时，许多广为流传的口诀都经不起推敲：`std::move` 根本不移动任何内存，C++17 的 RVO 根本不是「省略拷贝」而是压根不产生临时对象，NRVO 会因为多分支返回不同局部量或 `alignas` 超对齐而悄然失效，而即便是只有 8 字节的 `std::unique_ptr`，在经典 Itanium ABI 下传值时也绝不会进寄存器。
 
@@ -112,9 +112,9 @@ Sema::NamedReturnInfo Sema::getNamedReturnInfo(const VarDecl *VD) {
 ![Clang Sema::getNamedReturnInfo 判定 return 语句走 NRVO、隐式移动还是拷贝](assets/02-value-categories-move-copy-elision-rvo/fig-03.svg)
 *图 02-03：Clang `Sema::getNamedReturnInfo`（`SemaStmt.cpp:3509-3592`）在 `return` 语句上裁决 NRVO、隐式移动与拷贝的分层决策树。*
 
-### 2.3 【公开事故】NRVO 作用域分析盲区与 C 模式误用（LLVM `#53847` & `#100902`）
+### 2.3 【公开记录】NRVO 作用域分析盲区与 C 模式误用（LLVM `#53847` & `#100902`）
 
-【公开事故】NRVO 看似只是编译器的局部优化，实则涉及严格的作用域分析与语言语义红线，Clang 上游围绕它出现过两类极具代表性的真实问题：
+【公开记录】NRVO 看似只是编译器的局部优化，实则涉及严格的作用域分析与语言语义红线，Clang 上游围绕它出现过两类极具代表性的真实问题：
 
 - 过宽作用域误杀合法 NRVO（`llvm/llvm-project#53847` [[15]](https://github.com/llvm/llvm-project/issues/53847)）：2022 年报告指出，Clang 原先计算 NRVO 候选时扫描了整个外层作用域而非遵循 P2025R2 提出的「潜在作用域（potential scope）」，导致诸如「早退分支返回默认构造临时值，主路径构造具名变量 `res` 并返回」的常见工业写法被误判为多候选冲突而白白丧失 NRVO。
 - 把 C++ 的 NRVO 误搬进纯 C 语言模式引发语义错误（`llvm/llvm-project#100902` [[16]](https://github.com/llvm/llvm-project/issues/100902) / `#101038` [[17]](https://github.com/llvm/llvm-project/issues/101038)）：2024 年 7 月开发者提交了一个极简 C 程序——函数内构造局部结构体 `S` 并修改传入指针 `q`（而 `q` 恰好别名指向调用方接收返回值的结构体）。在 ISO C 标准中并不存在 C++ 的拷贝省略例外，局部 `S` 与调用方目标必须是独立对象；Clang 却在 C 模式下套用了 NRVO 将二者合并到同一 `sret` 槽位，导致指针别名覆写，程序本应返回 0 却静默返回 1，最终 Clang 通过 `#101038` 专门在 C 模式下禁用了 NRVO。
@@ -165,7 +165,7 @@ constexpr remove_reference_t<_Tp>&& move(_Tp&& __t) noexcept {
 
 - 20 轮扩容累计触发 `1 + 2 + 4 + ... + 524,288 = 1,048,575` 次元素搬迁。
 - 若 `Item(Item&&) noexcept` 正确标注 `noexcept`：全程堆深拷贝为 0.0 MiB，每次搬迁仅交换内部指针。
-- 若开发者手写移动构造却漏掉 `noexcept`：`move_if_noexcept` 静默回退拷贝构造，全程额外触发 1,048,575 次堆分配与 256.0 MiB 隐性深拷贝，性能断崖式下跌且编译期零告警。
+- 若开发者手写移动构造却漏掉 `noexcept`：`move_if_noexcept` 静默回退拷贝构造，全程额外触发 1,048,575 次堆分配与 256.0 MiB 隐性深拷贝，性能急剧下降且编译期零告警。
 
 ![std::vector 扩容用 move_if_noexcept 守卫强异常安全，漏写 noexcept 退回全量深拷贝](assets/02-value-categories-move-copy-elision-rvo/fig-05.svg)
 *图 02-05：`std::vector` 扩容时 `std::move_if_noexcept` 对移动构造 `noexcept` 资质的判定路径与 256.0 MiB 隐性拷贝代价。*
@@ -210,9 +210,9 @@ if (!RD->canPassInRegisters()) {
 ![SysV AMD64 返回值寄存器门槛与跨 ABI 属性分叉对照](assets/02-value-categories-move-copy-elision-rvo/fig-07.svg)
 *图 02-07：SysV AMD64 ABI 下平凡小结构体、平凡大结构体、标准非平凡 8 B 包装类与 `[[clang::trivial_abi]]` 四种类型的传参/返回通道与边界条件对照。*
 
-### 4.3 【公开事故】`[[clang::trivial_abi]]` 的隐性语义与跨 ABI 缺陷（LLVM `#215142`、`#222294` & `#88857`）
+### 4.3 【公开记录】`[[clang::trivial_abi]]` 的隐性语义与跨 ABI 缺陷（LLVM `#215142`、`#222294` & `#88857`）
 
-【公开事故】围绕 `[[clang::trivial_abi]]` 的边界判定，Clang 上游近期暴露出多起值得警惕的真实缺陷：
+【公开记录】围绕 `[[clang::trivial_abi]]` 的边界判定，Clang 上游近期暴露出多起值得警惕的真实缺陷：
 
 - 含非平凡成员时未按文档忽略属性导致误判（`llvm/llvm-project#215142`，2026-08-09 [[18]](https://github.com/llvm/llvm-project/issues/215142)）：Clang 官方文档写明，当类的某个数据成员本身不是「调用平凡（trivial for purposes of calls）」且未标 `trivial_abi` 时，外层类上的 `[[clang::trivial_abi]]` 应当无效；然而实际复现显示 `struct [[clang::trivial_abi]] A { B b; };`（其中 `B` 含自定义析构 `~B()`）仍令 `__can_pass_in_regs(A)` 返回 `true` 并按寄存器 ABI 生成了调用代码。
 - 本应为 no-op 的属性悄悄改变了 `__is_trivially_relocatable`（`llvm/llvm-project#222294`，2026-09-09 [[19]](https://github.com/llvm/llvm-project/issues/222294)）：当一个含非平凡成员的类加上本应失效的 `trivial_abi` 时，Clang 内部类型特征 `__is_trivially_relocatable` 依然受到牵连而被改写，导致依赖该特征直接用 `memcpy` 搬迁元素的容器（如某些高性能 `vector` 优化路径）绕过真实移动构造而破坏对象不变量。

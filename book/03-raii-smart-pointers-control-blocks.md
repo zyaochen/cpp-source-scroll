@@ -1,6 +1,6 @@
 # CPP-03｜对象模型、Itanium ABI 与类型系统｜unique_ptr、shared_ptr 原子控制块、weak_ptr 与零开销析构
 
-> **一句话**：`std::unique_ptr` 借空基类压缩与零控制块做到了和裸指针同占 8 B 的编译期独占所有权，而 `std::shared_ptr` 则是在背后用 16 B 双指针句柄加一张堆上虚表控制块（libc++ 为 24/32 B、libstdc++ 为 16/24 B）、强弱双原子引用计数与虚删除器换来的运行期共享生命周期；不了解 `make_shared` 的弱引用驻留放大、跨核 `lock xadd` 缓存行乒乓、libstdc++ 64 位合并原子快路径以及 `shared_ptr` 本体的非线程安全边界，就会在线上同时踩中内存暴涨、吞吐腰斩与双重释放。
+> **一句话**：`std::unique_ptr` 借空基类压缩与零控制块做到了和裸指针同占 8 B 的编译期独占所有权，而 `std::shared_ptr` 则是在背后用 16 B 双指针句柄加一张堆上虚表控制块（libc++ 为 24/32 B、libstdc++ 为 16/24 B）、强弱双原子引用计数与虚删除器换来的运行期共享生命周期；不了解 `make_shared` 的弱引用驻留放大、跨核 `lock xadd` 缓存行乒乓、libstdc++ 64 位合并原子快路径以及 `shared_ptr` 本体的非线程安全边界，就会在线上同时踩中内存激增、吞吐腰斩与双重释放。
 >
 > 🎯 **适用读者**：每天都在用智能指针代替裸 `new`/`delete`，却在接口设计中随手按值传 `shared_ptr`、用 `make_shared` 分配大缓冲区后被残留 `weak_ptr` 钉死数 GB 物理内存、在成员函数里误写 `shared_ptr<T>(this)` 酿成 Double Free，或想看清 LLVM 23.1.8 libc++ 与 GCC 16.2.0 libstdc++ 控制块源码差异的 C++ 工程师。
 
@@ -15,7 +15,7 @@ RAII（Resource Acquisition Is Initialization）是 C++ 区别于带垃圾回收
 1. `std::unique_ptr` 的零开销边界：EBO / `[[no_unique_address]]` 如何把默认删除器压成 0 字节，为何换成函数指针删除器瞬间膨胀至 16 B，以及 C++23 `std::out_ptr` 如何优雅对接 C 风格出参 API。
 2. `std::shared_ptr` 控制块的跨库解剖：对比 libc++（两个 8 B `long`、0 起算、`-1` 触发销毁）与 libstdc++（两个 4 B `_Atomic_word`、1 起算、`0x100000001` 64 位合并原子快路径跳过两次 RMW）。
 3. `make_shared` 与 `weak_ptr` 的隐蔽内存陷阱：拆解强弱双计数状态机与 `weak_ptr::lock()` 无锁 CAS 防 UAF 时序，以及 1,000 个 1 MiB 大对象在 `make_shared` 下被残留 `weak_ptr` 钉死 1,000.0 MiB 内存（32,768 倍开销）的真实账单。
-4. 线程安全红线、别名构造与 C++26 演进：拆解为何旧版 `std::atomic_load(&sp)` 藏着 32 把全局互斥锁桶并已在 C++26 P2869R4（LLVM `#194544`）被彻底删除，以及 `shared_ptr` 边界约束（LWG4110 / `#247520`）与数组越界加固（P3697R1 / `#251639`）。
+4. 线程安全红线、别名构造与 C++26 演进：拆解为何旧版 `std::atomic_load(&sp)` 藏着 32 把全局互斥锁桶并已在 C++26 P2869R4（LLVM `#194544`）被删除，以及 `shared_ptr` 边界约束（LWG4110 / `#247520`）与数组越界加固（P3697R1 / `#251639`）。
 
 ---
 
@@ -140,7 +140,7 @@ do {
 return true;
 ```
 
-绝不能用简单的 `fetch_add(1)`，因为若线程 A 刚把 `use` 从 1 减到 0 并开始跑 `~T()`，线程 B 的 `fetch_add` 会把 `use` 从 0 拉回 1，返回一个指向正在析构对象的悬空 `shared_ptr`。而 CAS 循环只有当 `use != 0` 时才原子递增；同时，因为线程 B 手里握着 `weak_ptr`（`weak >= 1`），控制块本身在 CAS 期间绝不会被 `free`，彻底杜绝了控制块 UAF。
+绝不能用简单的 `fetch_add(1)`，因为若线程 A 刚把 `use` 从 1 减到 0 并开始跑 `~T()`，线程 B 的 `fetch_add` 会把 `use` 从 0 拉回 1，返回一个指向正在析构对象的悬空 `shared_ptr`。而 CAS 循环只有当 `use != 0` 时才原子递增；同时，因为线程 B 手里握着 `weak_ptr`（`weak >= 1`），控制块本身在 CAS 期间绝不会被 `free`，避免了控制块 UAF。
 
 ![weak_ptr::lock() 用无锁 CAS 阻断并发析构中的 Use-After-Free 竞态](assets/03-raii-smart-pointers-control-blocks/fig-05.svg)
 *图 03-05：线程 A 释放最后一个强引用与线程 B 调用 `weak_ptr::lock()` 并发撞车时的无锁 CAS 同步时序。*
@@ -174,7 +174,7 @@ std::shared_ptr<Field> field_ptr(parent, &parent->field);
 
 只要 `field_ptr` 还活着，哪怕外层的 `parent` 变量早已销毁，`parent` 整块对象也绝不会被释放，直到最后一个 `field_ptr` 退出作用域才销毁 `Parent`。这在零拷贝解析大型协议包、向异步回调透传子结构视图时极其趁手。
 
-与之相对的头号致命陷阱，是在类成员函数里直接写 `std::shared_ptr<T>(this)` 把当前对象交给异步回调——这会凭空创建第二份完全独立的控制块，两份控制块各自计数归零时各 `delete this` 一次，当场触发 Double Free 崩溃。正确做法是让类公开继承 `std::enable_shared_from_this<T>` [[14]](https://en.cppreference.com/w/cpp/memory/enable_shared_from_this)（内藏一个 `mutable weak_ptr<T> __weak_this_`，由 `shared_ptr` 构造函数自动探测并回填指向唯一控制块），再在成员函数里调用 `shared_from_this()`（本质即调 `__weak_this_.lock()`）。切记两条铁律：绝不可在构造函数体内调用 `shared_from_this()`（此时外层 `shared_ptr` 尚未完成回填，必抛 `std::bad_weak_ptr`），且不能对非 `shared_ptr` 管理的栈对象调用。
+与之相对的头号致命陷阱，是在类成员函数里直接写 `std::shared_ptr<T>(this)` 把当前对象交给异步回调——这会凭空创建第二份完全独立的控制块，两份控制块各自计数归零时各 `delete this` 一次，当场触发 Double Free 崩溃。正确做法是让类公开继承 `std::enable_shared_from_this<T>` [[14]](https://en.cppreference.com/w/cpp/memory/enable_shared_from_this)（内藏一个 `mutable weak_ptr<T> __weak_this_`，由 `shared_ptr` 构造函数自动探测并回填指向唯一控制块），再在成员函数里调用 `shared_from_this()`（本质即调 `__weak_this_.lock()`）。切记两条硬约束：绝不可在构造函数体内调用 `shared_from_this()`（此时外层 `shared_ptr` 尚未完成回填，必抛 `std::bad_weak_ptr`），且不能对非 `shared_ptr` 管理的栈对象调用。
 
 ![shared_ptr 别名构造与 enable_shared_from_this 的指针解耦拓扑](assets/03-raii-smart-pointers-control-blocks/fig-07.svg)
 *图 03-07：别名构造与 `enable_shared_from_this` 共享唯一控制块的所有权拓扑及裸 `this` 重建陷阱。*
@@ -190,13 +190,13 @@ C++ 标准对 `std::shared_ptr` 的线程安全承诺只有严格一半 [[12]](h
 - 多线程同时读写指向同一对象的不同 `shared_ptr` 副本（例如拷贝一份私有副本或析构私有副本）：完全线程安全，因为只原子修改共享控制块里的计数器。
 - 多线程同时读写同一个 `shared_ptr` 对象实例（例如全局 `std::shared_ptr<Config> g_cfg;`，线程 A 读 `auto c = g_cfg;`，线程 B 写 `g_cfg = new_cfg;`）：属于未定义行为（Data Race）。因为 `g_cfg` 本体是 16 B 的非原子双指针（`ptr` + `ctrl*`），线程 A 刚读出旧 `ctrl*` 还没来得及给引用计数加 1，线程 B 就可能已经把旧对象释放了，线程 A 紧接着递增的就是一块已释放内存。
 
-### 5.2 【公开事故】32 桶全局锁淘汰（LLVM `#194544` / `#99980`）、LWG4110（`#247520`）与边界加固（`#251639`）
+### 5.2 【公开记录】32 桶全局锁淘汰（LLVM `#194544` / `#99980`）、LWG4110（`#247520`）与边界加固（`#251639`）
 
-【公开事故】围绕 `shared_ptr` 的并发访问、删除器约束与数组越界安全，LLVM/libc++ 上游在 2024–2026 年集中暴露并推进了三起极具工程警示意义的变更与缺陷：
+【公开记录】围绕 `shared_ptr` 的并发访问、删除器约束与数组越界安全，LLVM/libc++ 上游在 2024–2026 年集中暴露并推进了三起极具工程警示意义的变更与缺陷：
 
-1. 旧版 `std::atomic_load(&sp)` 32 桶全局锁与 C++26 彻底删除（`llvm/llvm-project#194544` [[15]](https://github.com/llvm/llvm-project/issues/194544) & `#99980` [[16]](https://github.com/llvm/llvm-project/issues/99980)）：翻开 `libcxx/src/memory.cpp:105-145` [[10]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/libcxx/src/memory.cpp) 可以直接看到，C++11 引入的自由函数 `std::atomic_load(shared_ptr*)` / `std::atomic_store` 底层并非无锁，而是把 `shared_ptr` 的地址哈希映射进一张仅有 32 个槽位的全局互斥锁数组 `mut_back[32]`（`hash(p) & 31`）。两个毫不相干的业务模块只要对象地址哈希撞进同一个桶，就会在线上爆发莫名其妙的伪锁竞争。C++20 通过 P0718R2（LLVM `#99980`）推出了显式类型安全的 `std::atomic<std::shared_ptr<T>>` 专化（GCC 16.2.0 实现见 `libstdc++-v3/include/bits/shared_ptr_atomic.h` [[11]](https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc++-v3/include/bits/shared_ptr_atomic.h)），而 C++26 通过 P2869R4（LLVM `#194544`，2026-04-28 [[15]](https://github.com/llvm/llvm-project/issues/194544)）正式在 libc++ 中删除了这套误导人的旧自由函数接口。
+1. 旧版 `std::atomic_load(&sp)` 32 桶全局锁与 C++26 删除（`llvm/llvm-project#194544` [[15]](https://github.com/llvm/llvm-project/issues/194544) & `#99980` [[16]](https://github.com/llvm/llvm-project/issues/99980)）：翻开 `libcxx/src/memory.cpp:105-145` [[10]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/libcxx/src/memory.cpp) 可以直接看到，C++11 引入的自由函数 `std::atomic_load(shared_ptr*)` / `std::atomic_store` 底层并非无锁，而是把 `shared_ptr` 的地址哈希映射进一张仅有 32 个槽位的全局互斥锁数组 `mut_back[32]`（`hash(p) & 31`）。两个毫不相干的业务模块只要对象地址哈希撞进同一个桶，就会在线上爆发莫名其妙的伪锁竞争。C++20 通过 P0718R2（LLVM `#99980`）推出了显式类型安全的 `std::atomic<std::shared_ptr<T>>` 专化（GCC 16.2.0 实现见 `libstdc++-v3/include/bits/shared_ptr_atomic.h` [[11]](https://github.com/gcc-mirror/gcc/blob/releases/gcc-16.2.0/libstdc++-v3/include/bits/shared_ptr_atomic.h)），而 C++26 通过 P2869R4（LLVM `#194544`，2026-04-28 [[15]](https://github.com/llvm/llvm-project/issues/194544)）正式在 libc++ 中删除了这套误导人的旧自由函数接口。
 2. `shared_ptr(nullptr_t, Deleter)` 过严约束误杀合理删除器（LWG4110 / `llvm/llvm-project#247520`，2026-12-01 [[17]](https://github.com/llvm/llvm-project/issues/247520)）：2026 年底社区披露，标准中 `shared_ptr(nullptr_t, D d)` 构造函数的 SFINAE / 约束条件要求 `d(static_cast<element_type*>(nullptr))` 合法，却过度排斥了只接受特定句柄指针或带额外重载约束的合法自定义删除器，造成升级高标准版本时既有代码编译失败。
-3. `shared_ptr<T[]>::operator[]` 数组越界加固（P3697R1 / `llvm/llvm-project#251639`，2026-12-11 [[18]](https://github.com/llvm/llvm-project/issues/251639)）：随着现代 C++ 安全加固浪潮推进，libc++ 于 2026 年 12 月落地 P3697R1，在开启标准库 Hardening 模式时对 `shared_ptr<T[]>::operator[]` 强制执行非空指针与边界前置检查，把历史上静默越界读写的内存破坏问题转化为可控快速中止。
+3. `shared_ptr<T[]>::operator[]` 数组越界加固（P3697R1 / `llvm/llvm-project#251639`，2026-12-11 [[18]](https://github.com/llvm/llvm-project/issues/251639)）：随着现代 C++ 安全加固浪潮推进，libc++ 上游于 2026 年 12 月提交 P3697R1 加固 PR（仍在上游评审中），计划在开启标准库 Hardening 模式时对 `shared_ptr<T[]>::operator[]` 强制执行非空指针与边界前置检查，把历史上静默越界读写的内存破坏问题转化为可控快速中止。
 
 ![shared_ptr 线程安全边界与 C++26 废除旧原子自由函数（P2869R4）](assets/03-raii-smart-pointers-control-blocks/fig-08.svg)
 *图 03-08：`shared_ptr` 四类并发访问场景的线程安全性、底层实现（含 libc++ 32 桶全局锁）与 C++26 演进对照。*
@@ -208,9 +208,9 @@ C++ 标准对 `std::shared_ptr` 的线程安全承诺只有严格一半 [[12]](h
 回顾三十年 C++ 资源管理史，智能指针的演进是一条不断收紧「所有权可表达性、零开销与并发扩展性」的清晰主线：
 
 1. C++98（`std::auto_ptr`）：在还没有移动语义的年代强行用拷贝构造函数转移所有权，放入 `std::vector` 排序后直接把元素清空引发灾难，最终在 C++11 弃用、C++17 移除。
-2. C++11 / 14（`unique_ptr`、`shared_ptr`、`weak_ptr`、`make_unique`）：依托右值引用彻底区分独占与共享所有权，奠定现代 C++ RAII 格局；`make_unique`（C++14）补齐了最后一块异常安全拼图（防止 `f(unique_ptr<A>(new A), unique_ptr<B>(new B))` 在 C++17 前因参数求值交错引发泄漏）。
+2. C++11 / 14（`unique_ptr`、`shared_ptr`、`weak_ptr`、`make_unique`）：依托右值引用区分独占与共享所有权，奠定现代 C++ RAII 格局；`make_unique`（C++14）补齐了最后一块异常安全拼图（防止 `f(unique_ptr<A>(new A), unique_ptr<B>(new B))` 在 C++17 前因参数求值交错引发泄漏）。
 3. C++17 / 20（数组支持、`make_shared_for_overwrite`、`std::atomic<shared_ptr>`）：补齐 `shared_ptr<T[]>` 与跳过零填充的 `make_shared_for_overwrite` [[20]](https://en.cppreference.com/w/cpp/memory/shared_ptr/make_shared)（大缓冲区省去无意义 `memset`），并用 P0718R2 替代易误用的旧原子自由函数。
-4. C++23 / 26（`out_ptr`/`inout_ptr`、P2869R4 删除旧锁接口、P3697R1 加固、RCU 与 Hazard Pointer）：打通 C API 边界并加固数组访问；对于读多写少、连引用计数原子增减都不能容忍的超热全局只读快照，C++26 正式引入 `<rcu>` 与 `<hazard_pointer>` [[19]](https://en.cppreference.com/w/cpp/memory/weak_ptr)，把读侧开销彻底压降到零原子写。
+4. C++23 / 26（`out_ptr`/`inout_ptr`、P2869R4 删除旧锁接口、P3697R1 加固、RCU 与 Hazard Pointer）：打通 C API 边界并加固数组访问；对于读多写少、连引用计数原子增减都不能容忍的超热全局只读快照，C++26 正式引入 `<rcu>` 与 `<hazard_pointer>` [[19]](https://en.cppreference.com/w/cpp/memory/weak_ptr)，把读侧开销压降到零原子写。
 
 ![C++ RAII 与智能指针三十年演进：从 auto_ptr 惨案到 C++26 加固与原子专化](assets/03-raii-smart-pointers-control-blocks/fig-09.svg)
 *图 03-09：1998 至 2026 年 C++ 智能指针与所有权管理的四代架构演进。*
@@ -228,8 +228,8 @@ C++ 标准对 `std::shared_ptr` 的线程安全承诺只有严格一半 [[12]](h
 - [ ] 杜绝多线程并发读写同一 `shared_ptr` 实例：开启 ThreadSanitizer（`-fsanitize=thread`）扫描全局/成员 `shared_ptr` 指针的并发 `reset()` / 赋值竞态；读多写少全局配置切换迁至 `std::atomic<std::shared_ptr<T>>`、互斥锁保护副本或 RCU，切勿继续使用 C++26 已删除的 `std::atomic_load(&sp)`（规避 libc++ 32 桶全局锁与 `#194544` 升级中断）。
 - [ ] 利用 `std::out_ptr` / `std::inout_ptr` 封装 C 出参 API：在 C++23 工程中逐步替换手工裸指针中转，消除异常提前返回时的资源泄漏窗口。
 - [ ] 正确处理 Pimpl 不完整类型析构：使用 `std::unique_ptr<Impl>` 时在 `.h` 中仅声明 `~Class();` 与移动操作，在完整定义 `Impl` 后的 `.cpp` 中写 `= default`。
-- [ ] 开启标准库 Hardening 拦截智能指针越界与空解引用：在 clang++ / libc++ 23 构建中开启 `-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST`（覆盖 P3697R1 `shared_ptr<T[]>::operator[]` 边界检查 [[18]](https://github.com/llvm/llvm-project/issues/251639)），把隐蔽越界提前暴露在测试和灰度阶段。
-- [ ] 大批量分配小控制块时优先 `allocate_shared` + PMR / Arena：配合 `std::pmr::polymorphic_allocator` 把控制块与对象一并落入线程本地内存池，绕开全局分配器锁并彻底消除堆碎片。
+- [ ] 开启标准库 Hardening 拦截智能指针越界与空解引用：在 clang++ / libc++ 23 构建中开启 `-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST`（并跟进 P3697R1 `shared_ptr<T[]>::operator[]` 加固 PR [[18]](https://github.com/llvm/llvm-project/issues/251639) 的上游落地进度），把隐蔽越界提前暴露在测试和灰度阶段。
+- [ ] 大批量分配小控制块时优先 `allocate_shared` + PMR / Arena：配合 `std::pmr::polymorphic_allocator` 把控制块与对象一并落入线程本地内存池，绕开全局分配器锁并消除堆碎片。
 
 ---
 
@@ -269,7 +269,7 @@ C++ 标准对 `std::shared_ptr` 的线程安全承诺只有严格一半 [[12]](h
 
 [17] LLVM Issue `#247520` — `LWG4110: shared_ptr(nullptr_t, Deleter) is overconstrained` (2026). [https://github.com/llvm/llvm-project/issues/247520](https://github.com/llvm/llvm-project/issues/247520)
 
-[18] LLVM Issue `#251639` — `[libc++] [P3697R1] Harden array access in shared_ptr::operator[]` (2026). [https://github.com/llvm/llvm-project/issues/251639](https://github.com/llvm/llvm-project/issues/251639)
+[18] LLVM PR `#251639` — `[libc++] [P3697R1] Harden array access in shared_ptr::operator[]` (2026, open). [https://github.com/llvm/llvm-project/issues/251639](https://github.com/llvm/llvm-project/issues/251639)
 
 [19] cppreference — `std::weak_ptr` & `lock()` Specification. [https://en.cppreference.com/w/cpp/memory/weak_ptr](https://en.cppreference.com/w/cpp/memory/weak_ptr)
 

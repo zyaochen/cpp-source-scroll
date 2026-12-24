@@ -91,7 +91,7 @@
     {
       "node": "word",
       "t": 3.0,
-      "text": "futex(WAIT, expected=2) 在内核里原子复核 *addr == 2，彻底杜绝「判断完锁被占、正要休眠前持锁者恰好解锁」的 Lost Wakeup 死锁！",
+      "text": "futex(WAIT, expected=2) 在内核里原子复核 *addr == 2，彻底杜绝「判断完锁被占、正要休眠前持锁者恰好解锁」的 Lost Wakeup 死锁",
       "side": "bottom",
       "tone": "blue"
     }

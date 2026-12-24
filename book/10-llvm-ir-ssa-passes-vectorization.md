@@ -93,7 +93,7 @@ LLVM 内联器为每一个调用点动态计算「内联代价（Cost）」并�
 - `-Os`：阈值 75。
 - `-O2`：默认阈值 225。
 - `-O3`：默认阈值 275。
-- PGO 热点调用点：当开启基于真实流量采样的 PGO（Profile-Guided Optimization）时，热点调用点的内联阈值一口气飙升至 3,000，而冷错误路径的阈值被大幅压低。这彻底解决了静态启发式「盲猜哪条路径热」导致的代码膨胀与 L1 Instruction Cache 抖动矛盾。
+- PGO 热点调用点：当开启基于真实流量采样的 PGO（Profile-Guided Optimization）时，热点调用点的内联阈值一口气飙升至 3,000，而冷错误路径的阈值被大幅压低。这解决了静态启发式「盲猜哪条路径热」导致的代码膨胀与 L1 Instruction Cache 抖动矛盾。
 
 同时，内联器会模拟执行「若内联后有哪些指令会瞬间消失」：如果调用方传入了编译期常量实参（可折叠掉被调函数里的 `if` 分支）、如果被调函数仅有一个调用点（内联后原函数可直接删除，净体积零增长）、或者内联能消除一次 `SROA` 逃逸，内联器都会给出巨额成本减免。反之，滥用 `[[gnu::always_inline]]` 强行把大函数塞进热循环，反而会把热循环指令体撑出 L1 I-Cache（32 KiB）引发严重前端取指停顿；把冷门报错/日志分支标注 `[[gnu::cold]]` / `[[gnu::noinline]]` 移出热函数体，往往比乱加 `always_inline` 收益大得多。
 
@@ -142,9 +142,9 @@ LLVM 的 `LoopVectorize`（`llvm/lib/Transforms/Vectorize/LoopVectorize.cpp` [[6
 
 ---
 
-## 5. 【公开事故】LLVM 23.x 真实误编译复盘与五步科学排障树
+## 5. 【公开记录】LLVM 23.x 真实误编译复盘与五步科学排障树
 
-【公开事故】中端优化 Pass 坐拥数十万行复杂代数与依赖分析代码，即便有严密的单测与 SMT 形式化验证工具 Alive2 [[14]](https://alive2.llvm.org/) 守护，2026 年 12 月 LLVM 上游依然集中暴露了三起教科书级的真实中端误编译缺陷：
+【公开记录】中端优化 Pass 坐拥数十万行复杂代数与依赖分析代码，即便有严密的单测与 SMT 形式化验证工具 Alive2 [[14]](https://alive2.llvm.org/) 守护，2026 年 12 月 LLVM 上游依然集中暴露了三起教科书级的真实中端误编译缺陷：
 
 1. LoopVectorize 零步长读-改-写误编译（`llvm/llvm-project#252965`，2026-12-15 [[11]](https://github.com/llvm/llvm-project/issues/252965)）：在带符号步长条件谓词（symbolic-stride predication）的循环中，`LoopAccessAnalysis` [[16]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Analysis/LoopAccessAnalysis.cpp) 错误地将运行期可能退化为步长 0（所有迭代反复读写同一内存地址）的 RMW 操作判定为向量化安全，结果 SIMD 并发读取并覆写同一元素，彻底破坏跨迭代数据依赖。
 2. 非归约条件覆写被误编译成 SIMD 求和归约（`llvm/llvm-project#252966`，2026-12-15 [[12]](https://github.com/llvm/llvm-project/issues/252966)）：同一天披露的另一起高危缺陷指出，`IVDescriptors::isConditionalRdxPattern` 在识别条件归约模式时漏检了 `FalseVal == OrigPhi` 这一关键前置条件，导致原本语义是「条件不满足则覆写为新值」的普通 `select` 循环，在 `-O2`/`-O3` 下被 `LoopVectorize` 错误改写成了向量累加求和。
@@ -153,7 +153,7 @@ LLVM 的 `LoopVectorize`（`llvm/lib/Transforms/Vectorize/LoopVectorize.cpp` [[6
 ![LLVM 23.x 向量化与指令化简的三起新鲜真实误编译复盘（2026-12）](assets/10-llvm-ir-ssa-passes-vectorization/fig-07.svg)
 *图 10-07：LLVM `#252965`、`#252966` 与 `#255239` 三起 2026 年 12 月中端误编译的触发条件、源码根因与定位手段对照。*
 
-面对线上出现「`-O0` 算得对、`-O2` 算错了」的诡异现象，资深系统工程师有一条铁律：先怀疑自己代码里的未定义行为（UB，占 99%），最后才怀疑编译器误编译（占 1%）。科学排障按五步闭环执行：
+面对线上出现「`-O0` 算得对、`-O2` 算错了」的诡异现象，资深系统工程师有一条硬约束：先怀疑自己代码里的未定义行为（UB，占 99%），最后才怀疑编译器误编译（占 1%）。科学排障按五步闭环执行：
 
 1. 先用 `-fsanitize=address,undefined -O1`（必要时叠加 MSan/TSan）跑通同一最小复现输入：只要 Sanitizer 报出越界、有符号溢出、未初始化读或数据竞争，立刻修业务代码，绝不能靠退回 `-O0` 掩盖 UB。
 2. 若全部 Sanitizer 零告警且 `-O0` 与 `-O2` 确定性结果分歧，立即动用 LLVM 内置神器 OptBisect [[15]](https://llvm.org/docs/OptBisect.html)：通过 `-mllvm -opt-bisect-limit=N` 对所有中端 Pass 编号做二分查找，几分钟内就能精确锁定「第 184 个 Pass 之前正确、第 185 个 Pass（如 `LoopVectorizePass`）之后算错」。
@@ -170,7 +170,7 @@ LLVM 的 `LoopVectorize`（`llvm/lib/Transforms/Vectorize/LoopVectorize.cpp` [[6
 
 1. 2003–2012（SSA IR 与 Legacy PM 奠基）：确立与机器无关的强类型 SSA 中间表示，打通 `mem2reg`、GVN 与跨语言优化复用。
 2. 2013–2019（SROA 重写与双轨向量化）：内存切片级 SROA 取代老旧 ScalarRepl，`LoopVectorize` 与 `SLPVectorizer` 让普通 C++ 代码自动享用 SSE/AVX2/NEON 红利。
-3. 2020–2023（New Pass Manager 与 Opaque Pointers）：NPM 凭借细粒度分析缓存显著提速编译，不透明指针 `ptr` 彻底消灭了泛滥 IR 的 `bitcast` 噪声。
+3. 2020–2023（New Pass Manager 与 Opaque Pointers）：NPM 凭借细粒度分析缓存显著提速编译，不透明指针 `ptr` 消除了泛滥 IR 的 `bitcast` 噪声。
 4. 2024–2026（VPlan 统一向量化与形式化验证常态化）：LLVM 23 全面以 VPlan 统筹内/外层循环向量化以及 ARM SVE / RISC-V RVV 可伸缩向量长度（Scalable Vectors），同时以 Alive2 SMT 求解器与模糊测试持续清剿深水区中端误编译（`#252965`、`#255239`）。
 
 ![LLVM 中端优化管线二十年演进：从经典 SSA 到 New Pass Manager、VPlan 与 Alive2](assets/10-llvm-ir-ssa-passes-vectorization/fig-09.svg)

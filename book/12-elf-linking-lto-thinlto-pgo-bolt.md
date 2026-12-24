@@ -2,7 +2,7 @@
 
 > **一句话**：链接阶段早已不再是 C++ 构建流水线末尾「默默把 `.o` 字节拼起来」的苦力——从单线程 GNU `ld.bfd` 切换到并行 `lld`/`mold` 可将大型 C++ 服务链接提速 15–43 倍，开启 `--icf=safe` 折叠冗余模板实例可立省 18% `.text` 体积；而真正把全程序性能推向天花板的，是 `llvm/lib/LTO/LTO.cpp:1379` 的 ThinLTO（较 Full LTO 省 7.9 倍内存、快 15 倍链接）叠加基于线上真实流量的 PGO/AutoFDO 与 BOLT 链接后基本块大页重排，三者合力可在 `-O2` 基线上再榨出累计 +27.0% 的数据中心吞吐。
 >
-> 🎯 **适用读者**：每天在大型 C++ 工程末尾苦等一分钟链接、试开 `-flto` 却把构建机 32 GiB 内存打爆 OOM，或想彻底掌握 ELF 重定位、GOT/PLT/RELRO、`lld` ICF、ThinLTO 全局摘要、AutoFDO 与 LLVM BOLT 生产落地全链路的系统与构建工程师。
+> 🎯 **适用读者**：每天在大型 C++ 工程末尾苦等一分钟链接、试开 `-flto` 却把构建机 32 GiB 内存耗尽 OOM，或想彻底掌握 ELF 重定位、GOT/PLT/RELRO、`lld` ICF、ThinLTO 全局摘要、AutoFDO 与 LLVM BOLT 生产落地全链路的系统与构建工程师。
 
 ## 导读
 
@@ -53,17 +53,17 @@
 
 ## 2. Full LTO 单体困境 vs ThinLTO 全局摘要并发引擎
 
-### 2.1 为什么开启 `-flto=full` 会把 32 GiB 构建机直接打爆
+### 2.1 为什么开启 `-flto=full` 会把 32 GiB 构建机直接耗尽
 
 常规分 TU 编译下，`.cpp` A 调用 `.cpp` B 里的一个小工具函数或虚函数，即便该函数只有 5 行代码，编译器也只能发出一条货真价实的 `call` 指令（无法内联、无法跨文件 SROA 逃逸证明、无法全程序去虚化）。
 
-全程序链接期优化（LTO，Link-Time Optimization）的解法是将前端编译产物从机器码 `.o` 改为 LLVM Bitcode 中间表示，把中端优化与代码生成推迟到链接阶段统一执行。但在传统 Full LTO（`-flto=full`，`llvm/lib/LTO/LTO.cpp:1387` `runRegularLTO` [[5]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/LTO/LTO.cpp)）里，链接器把所有 500 个 TU 的完整 IR 统统塞进同一个巨无霸 LLVM Module 单线程串行优化——按 `calc/12.py` 估算：
+全程序链接期优化（LTO，Link-Time Optimization）的解法是将前端编译产物从机器码 `.o` 改为 LLVM Bitcode 中间表示，把中端优化与代码生成推迟到链接阶段统一执行。但在传统 Full LTO（`-flto=full`，`llvm/lib/LTO/LTO.cpp:1387` `runRegularLTO` [[5]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/LTO/LTO.cpp)）里，链接器把所有 500 个 TU 的完整 IR 统统塞进同一个超大型 LLVM Module 单线程串行优化——按 `calc/12.py` 估算：
 
 - Full LTO 峰值内存直接飙至 ~38.0 GiB（普通 32 GiB 开发机与 CI 容器当场 OOM 崩溃），串行链接耗时长达 ~420 秒，而且只要改一行注释，整个 7 分钟的单体优化就要推倒重来。
 
 ### 2.2 `LTO.cpp:1379` `runThinLTO` 如何用摘要图打破双墙
 
-Google 与 LLVM 社区联合设计的 ThinLTO（`-flto=thin` [[6]](https://clang.llvm.org/docs/ThinLTO.html)）彻底化解了「想要跨 TU 优化又不想 OOM」的死结。翻开 `llvm/lib/LTO/LTO.cpp` 行 1379 `runThinLTO` 与行 1639–1851 `runThinLTOBackendThread` [[5]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/LTO/LTO.cpp)，其三阶段设计堪称分布式并行化教科书：
+Google 与 LLVM 社区联合设计的 ThinLTO（`-flto=thin` [[6]](https://clang.llvm.org/docs/ThinLTO.html)）彻底化解了「想要跨 TU 优化又不想 OOM」的死结。翻开 `llvm/lib/LTO/LTO.cpp` 行 1379 `runThinLTO` 与行 1639–1851 `runThinLTOBackendThread` [[5]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/LTO/LTO.cpp)，其三阶段设计属于分布式并行化教科书：
 
 1. 并行前端生成 Bitcode + 轻量函数摘要（Module Summary）：每个 TU 独立编译时，由 `llvm/lib/Transforms/IPO/ThinLTOBitcodeWriter.cpp` [[16]](https://github.com/llvm/llvm-project/blob/llvmorg-23.1.8/llvm/lib/Transforms/IPO/ThinLTOBitcodeWriter.cpp) 在 Bitcode 末尾附带一张极小的二进制摘要表（记录每个函数的大致指令数、调用边与权重、引用的全局变量、只读/无副作用属性以及虚表类型元数据），几乎零额外前端耗时。当代码启用 `-fwhole-program-vtables` 时，摘要里还会携带精简的虚表继承关系图，让链接阶段即使只读摘要也能精准判定哪些多态基类在全程序中只有一个唯一派生实现，进而把昂贵的间接虚函数调用彻底去虚化为直接调用甚至内联。
 2. 极速串行 ThinLink（不解析完整 IR）：`lld` 在链接起点只读取全部 500 个 TU 的轻量摘要（合计仅 ~180 MiB，不到 Full LTO 内存的二百分之一），在秒级内跑完全局调用图分析，算出一份精确决策表——哪些跨 TU 热函数值得导入到调用方、哪些全局符号无外部引用可内化（Internalization）或死符号消除。更重要的是，ThinLTO 可以把每个模块的导入清单写进 `.thinlto.bc` 索引文件，支持分布式构建系统（如 Bazel、REAPI 或远程编译集群）把 500 个后端任务彻底拆散分发到几十台远程工作节点上并发执行，连单机 32 核的物理瓶颈也能一举突破。
@@ -111,9 +111,9 @@ BOLT 直接对最终链接好的 ELF 可执行文件动手术（`bolt/lib/Core/B
 
 ---
 
-## 4. 【公开事故】ThinLTO、`lld` ICF 与 BOLT 的三起真实上游缺陷复盘
+## 4. 【公开记录】ThinLTO、`lld` ICF 与 BOLT 的三起真实上游缺陷复盘
 
-【公开事故】全程序链接与二进制重写拥有最高权限，一旦出现边界缺陷往往影响面大且隐蔽。2026 年 12 月 LLVM 上游披露的三起新鲜真实事故，精准勾勒出了生产引入这套工具链时必须布设的防线：
+【公开记录】全程序链接与二进制重写拥有最高权限，一旦出现边界缺陷往往影响面大且隐蔽。2026 年 12 月 LLVM 上游披露的三起新鲜真实事故，精准勾勒出了生产引入这套工具链时必须布设的防护：
 
 1. ThinLTO 跨 TU 死参数消除传入 `poison` 误编译为 `unreachable`（`llvm/llvm-project#253139`，2026-12-16 [[11]](https://github.com/llvm/llvm-project/issues/253139)）：在 ThinLTO 跨模块导入优化中，`DeadArgumentElimination`（DAE）把被调函数未使用的参数替换为 `poison`，却未能同步清除另一编译单元外部函数声明上保留的 `noundef` 参数属性；结果调用方中端优化器见到「把 `poison` 传给 `noundef` 参数」即刻按 [CPP-11](./11-undefined-behavior-tbbaa-strict-aliasing.md) 规则判为 UB，把整段完全合法的业务调用链直接抹成 `unreachable`。
 2. `lld/ELF` ICF 折叠合并段时漏读 REL 隐式加数（`llvm/llvm-project#253789` / `#249038`，2026-12-17 [[12]](https://github.com/llvm/llvm-project/issues/253789)）：`lld/ELF/ICF.cpp` 在比对两个看似相同的函数节能否折叠时，对于指向 `MergeInputSection`（如字符串常量合并段）的 REL 重定位，漏掉了指令内嵌的隐式加数（implicit addend），可能导致两个实际引用不同常量的函数被误合并。
@@ -148,7 +148,7 @@ C++ 链接与全程序优化的三十年演进清晰划分为四个时代：
 - [ ] 第一时间把大型 C++ 工程链接器从 GNU `ld.bfd` 切换为 `-fuse-ld=lld`（发布/CI）或 `-fuse-ld=mold`（本地开发）：几乎零改造成本，直接收获 15–43 倍链接加速与 50% 以上内存削减。
 - [ ] 全程序优化默认选 `-flto=thin` 并配置 `-Wl,--thinlto-cache-dir=<dir>`，绝不对百人以上大仓盲开 `-flto=full`：把链接内存从 ~38 GiB 压至 ~4.8 GiB，并让增量重编享受秒级缓存命中。
 - [ ] 生产发布默认组合 `-ffunction-sections -fdata-sections -Wl,--gc-sections -Wl,--icf=safe`：在不破坏 C++ 函数指针唯一性语义的前提下折叠重复模板实例，立省 ~18% `.text` 体积并直接减轻指令缓存压力；切勿对依赖函数地址判等的插件/反射代码使用 `--icf=all`。
-- [ ] 生产安全链接强制启用 `-Wl,-z,relro,-z,now`（Full RELRO）与 `-Wl,--build-id=sha1`：既彻底锁死 GOT 防止运行期劫持，又为线上堆栈符号化、调试符号服务器与 BOLT 画像匹配提供唯一指纹。
+- [ ] 生产安全链接强制启用 `-Wl,-z,relro,-z,now`（Full RELRO）与 `-Wl,--build-id=sha1`：既锁定 GOT 防止运行期劫持，又为线上堆栈符号化、调试符号服务器与 BOLT 画像匹配提供唯一指纹。
 - [ ] 在核心高 CPU 服务上部署 BOLT 时，链接阶段务必附加 `-Wl,--emit-relocs` 并配合 `-Wl,-z,max-page-size=0x200000` / 透明大页：确保热代码段紧密落入少量 2 MiB HugePage，用 `perf stat -e iTLB-load-misses,L1-icache-load-misses` 量化前后降幅。
 - [ ] 为 BOLT 与 ThinLTO 流水线配置强制冒烟测试与自动回退机制：如遇类似 `#254614` 的 `llvm-bolt` 崩溃或 `#253139` 跨 TU 回归，流水线自动回退到未重排产物或阻断发布，并运行核心黄金流量回放校验正确性。
 - [ ] 用 `-Wl,--print-gc-sections` 与 `bloaty` [[19]](https://github.com/google/bloaty) 定期审计二进制体积膨胀：精准定位哪一个模板实例化、静态查找表或第三方依赖悄悄吃掉了几十 MiB 的 `.text`/`.rodata`。
@@ -182,7 +182,7 @@ C++ 链接与全程序优化的三十年演进清晰划分为四个时代：
 
 [11] LLVM Issue `#253139` — `[ThinLTO][DAE] DeadArgumentElimination passes poison to external function whose cross-TU declaration retains noundef, miscompiling valid code to unreachable` (2026). [https://github.com/llvm/llvm-project/issues/253139](https://github.com/llvm/llvm-project/issues/253139)
 
-[12] LLVM PR `#253789` — `[lld][ELF] Read implicit addends for REL relocations to MergeInputSection in ICF (#249038)` (2026). [https://github.com/llvm/llvm-project/issues/253789](https://github.com/llvm/llvm-project/issues/253789)
+[12] LLVM PR `#253789` — `[lld][ELF] Read implicit addends for REL relocations to MergeInputSection in ICF (#249038)` (2026, open). [https://github.com/llvm/llvm-project/issues/253789](https://github.com/llvm/llvm-project/issues/253789)
 
 [13] LLVM Issue `#254614` — `[BOLT][AArch64] Segfault in AArch64MCSymbolizer::adjustRelocation on null Rel.Symbol` (2026). [https://github.com/llvm/llvm-project/issues/254614](https://github.com/llvm/llvm-project/issues/254614)
 

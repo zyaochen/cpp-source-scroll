@@ -40,7 +40,7 @@
       "node": "fl",
       "t": 2.4,
       "kind": "dot",
-      "label": "filter_view::begin() 缓存首命中位置（非 const！）",
+      "label": "filter_view::begin() 缓存首命中位置（非 const）",
       "tone": "amber"
     },
     {
@@ -93,7 +93,7 @@
     {
       "node": "fl",
       "t": 2.4,
-      "text": "为何 filter_view 不能按 const& 遍历？为了满足均摊 O(1) begin()，它内部缓存了首个匹配迭代器，导致 begin() 是非 const 成员！",
+      "text": "为何 filter_view 不能按 const& 遍历？为了满足均摊 O(1) begin()，它内部缓存了首个匹配迭代器，导致 begin() 是非 const 成员",
       "side": "bottom",
       "tone": "amber"
     }

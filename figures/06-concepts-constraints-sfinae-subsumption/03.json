@@ -5,7 +5,7 @@
   "badge": "规范化剖析",
   "panels": [
     {
-      "label": "(a) 复用命名 Concept（原子来源一致 → Subsumption 成立！）",
+      "label": "(a) 复用命名 Concept（原子来源一致 → Subsumption 成立）",
       "replicas": [
         {
           "label": "Shared Atom",
@@ -37,7 +37,7 @@
       ]
     },
     {
-      "label": "(b) 复制粘贴等价布尔表达式（原子来源不同 → 报二义性！）",
+      "label": "(b) 复制粘贴等价布尔表达式（原子来源不同 → 报二义性）",
       "replicas": [
         {
           "label": "Dup Expr",

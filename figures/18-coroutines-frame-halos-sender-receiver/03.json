@@ -40,14 +40,14 @@
       "node": "aw",
       "t": 1.8,
       "kind": "dot",
-      "label": "await_ready()==true 直接零开销继续，不挂起！",
+      "label": "await_ready()==true 直接零开销继续，不挂起",
       "tone": "green"
     },
     {
       "node": "tail",
       "t": 4.0,
       "kind": "dot",
-      "label": "返回 B 的 handle，LLVM 编译为 jmp 尾调用不涨栈！",
+      "label": "返回 B 的 handle，LLVM 编译为 jmp 尾调用不涨栈",
       "tone": "green"
     }
   ],
@@ -84,7 +84,7 @@
     {
       "node": "tail",
       "t": 4.0,
-      "text": "旧式 void await_suspend() 若在内部递归调用 next.resume()，连续 10 万次同步命中缓存的 co_await 立刻把调用栈打爆；返回 handle 的对称转移将栈深恒定锁在 O(1)！",
+      "text": "旧式 void await_suspend() 若在内部递归调用 next.resume()，连续 10 万次同步命中缓存的 co_await 很快导致调用栈溢出；返回 handle 的对称转移将栈深恒定在 O(1)",
       "side": "bottom",
       "tone": "green"
     }
