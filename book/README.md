@@ -10,14 +10,14 @@
 
 现代 C++ 在过去三十年间完成了从「带类的 C」到「覆盖编译期元编程、极致硬件控制、百万并发异步与亚百分点生产安全加固」的显著提升。双主流开源工具链也同步进化到了全新高度：LLVM/Clang/libc++/lld/BOLT/compiler-rt `23.1.8` 与 GCC/libstdc++ `16.2.0` 不仅支撑起了 C++20/23 全量特性（Concepts、Modules、Coroutines、Ranges、`mdspan`、`expected`）与 C++26 前沿支柱（`std::execution` P2300、Contracts P2900、Erroneous Behavior P2795、`std::simd` P1928），更把 ThinLTO + PGO + BOLT、Per-CPU `tcmalloc`/精细 Size Class `jemalloc`、libc++ Hardening Fast（~0.3% 税）、Clang CFI 与 Split-DWARF/eBPF 全栈排障变成了开箱即用的生产基础设施。全书按「机制 → 源码 → 演进」三步串起一条完整的 C++ 源码长卷：
 
-- 机制：每个语言与库抽象在内存布局、寄存器 ABI、SSA IR、缓存行、内核 futex 与系统调用里的精确语义、不变量和失效边界，配最小反例与纯 Python 可复算的字节/时延/吞吐算例。
+- 机制：每个语言与库抽象在内存布局、寄存器 ABI、SSA IR、缓存行、内核 futex 与系统调用里的精确语义、不变量和失效边界，配最小反例与可直接手算核对的字节/时延/吞吐算例。
 - 源码：直接锚定 LLVM `llvmorg-23.1.8`（commit `8bd1f7f0e7`）与 GCC `releases/gcc-16.2.0`（commit `78d4ac73dd`）的真实文件路径、核心数据结构、Pass 入口与实测常量，帮读者绕开大量停留在 C++98/11 时代的陈旧经验（如 `std::string` 早已全面告别 COW、`vector::operator[]` 在 Hardening Fast 下仅 ~0.3% CPU 税、`std::atomic<uint32_t>::wait` 将同步占位从 96 B 压瘦至 4 B、C++20 协程帧仅 192 B 等）。
 - 演进：沿着 C++98/03 → C++11/14/17 → C++20/23 → C++26 的语言与工具链替换史，结合 66 起全部可公开核验的 LLVM/GCC/tcmalloc/jemalloc 上游真实缺陷与工程演进记录标出真实边界。
 
 ![现代 C++（C++98 → C++26）与双编译器工具链（LLVM 23.1.8 + GCC 16.2.0）四代跃迁全景](assets/00-index/fig-01.svg)
 *图 00-01：现代 C++ 标准与 LLVM/GCC 工具链从 C++98 经典奠基到 C++26 安全与可观测闭环的四代架构演进。*
 
-全书规模：22 篇正文 + 1 篇总览索引、199 张手绘 SVG（每篇 9 张 + 本篇总览 1 张）、66 起公开缺陷与上游记录、22 份纯标准库可复算 Python 算例脚本、446 条一手引用。
+全书规模：22 篇正文 + 1 篇总览索引、199 张手绘 SVG（每篇 9 张 + 本篇总览 1 张）、66 起公开缺陷与上游记录、446 条一手引用，另在仓库 `probes/` 提供 6 条单命令机制探针。
 
 ## 阅读路线（三种入口）
 

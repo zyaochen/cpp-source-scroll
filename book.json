@@ -15,5 +15,9 @@
   "min_refs": 20,
   "min_runbook_items": 10,
   "max_inline_bold": 3,
-  "max_contrast": 3
+  "max_contrast": 3,
+  "repo": "cpp-source-scroll",
+  "github_user": "zyaochen",
+  "author": "zyaochen",
+  "description": "按「机制 → 源码 → 演进」讲清 Clang/LLVM/libc++ 23.1.8 与 GCC/libstdc++ 16.2.0 一手源码的手绘读本"
 }
